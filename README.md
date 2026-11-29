@@ -95,7 +95,7 @@ npx wrangler login
 npm run deploy
 ```
 
-De Worker draait op `skills4-it-mcp.remsey-mailjard.workers.dev`. De DNS van `skills4-it.nl` staat bij Cloud86, daarom stuurt `mcp.php` op de website (repo `www.skills4-it.nl`) verzoeken op `https://www.skills4-it.nl/mcp` door naar de Worker. Verandert de Worker-URL, pas dan `MCP_UPSTREAM` in `mcp.php` aan.
+De Worker draait in Cloudflare-account `40ea2de1…` op `skills4-it-mcp.remsey.workers.dev`. De DNS van `skills4-it.nl` staat bij Cloud86, daarom stuurt `mcp.php` op de website (repo `www.skills4-it.nl`) verzoeken op `https://www.skills4-it.nl/mcp` door naar de Worker. Verandert de Worker-URL, pas dan `MCP_UPSTREAM` in `mcp.php` aan.
 
 De GitHub Action `sync-deploy.yml` haalt elke nacht de actuele inhoud op en deployt alleen als er iets veranderd is. Een push naar `main` die `worker/` raakt, deployt altijd. Daarvoor zijn twee repository-secrets nodig:
 

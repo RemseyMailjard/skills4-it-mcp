@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "skills4-it-mcp",
+  // Alles van Skills4-IT staat in dit Cloudflare-account.
+  "account_id": "40ea2de1f14864c106dde5b7a0fcc36d",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
