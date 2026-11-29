@@ -1,7 +1,13 @@
-# Haalt elke nacht de actuele trainingen en kennisbank van www.skills4-it.nl op
-# en deployt de Worker opnieuw als de inhoud is veranderd.
-# Vereist het repository-secret CLOUDFLARE_API_TOKEN (Workers bewerken) en
-# CLOUDFLARE_ACCOUNT_ID.
+# Haalt elke nacht de actuele trainingen en kennisbank op en deployt de Worker
+# opnieuw als de inhoud is veranderd.
+# De data komt uit de (privé) website-repo, niet van de live site: de hosting
+# blokkeert verzoeken van GitHub-servers. Zonder WEBSITE_REPO_TOKEN valt de
+# workflow terug op de live site.
+# Repository-secrets:
+#   CLOUDFLARE_API_TOKEN   Workers Scripts: Edit
+#   CLOUDFLARE_ACCOUNT_ID
+#   WEBSITE_REPO_TOKEN     fine-grained token, alleen Contents: Read op
+#                          RemseyMailjard/www.skills4-it.nl
 name: Sync content en deploy
 
 on:
@@ -10,7 +16,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['worker/**']
+    paths: ['worker/**', '.github/workflows/sync-deploy.yml']
 
 permissions:
   contents: write
@@ -18,18 +24,40 @@ permissions:
 jobs:
   sync-deploy:
     runs-on: ubuntu-latest
+    env:
+      WEBSITE_REPO_TOKEN: ${{ secrets.WEBSITE_REPO_TOKEN }}
     defaults:
       run:
         working-directory: worker
     steps:
       - uses: actions/checkout@v4
+      - name: Data uit de website-repo
+        if: env.WEBSITE_REPO_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          repository: RemseyMailjard/www.skills4-it.nl
+          ref: master
+          token: ${{ secrets.WEBSITE_REPO_TOKEN }}
+          path: site
+          persist-credentials: false
+          sparse-checkout: |
+            data/trainingen.json
+            data/kennisbank.json
+            kennisbank/data/artikelen.json
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: worker/package-lock.json
       - run: npm ci
-      - run: node scripts/sync-content.mjs
+      - name: Sync
+        run: |
+          if [ -n "$WEBSITE_REPO_TOKEN" ]; then
+            node scripts/sync-content.mjs --local ../site
+          else
+            node scripts/sync-content.mjs
+          fi
       - run: npm test
       - run: npx tsc --noEmit
 

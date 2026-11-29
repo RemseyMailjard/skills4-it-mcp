@@ -104,6 +104,14 @@ De GitHub Action `sync-deploy.yml` haalt elke nacht de actuele inhoud op en depl
 
 Zonder die secrets mislukt de stap *Deploy*; de inhoud wordt dan wel gesynchroniseerd en gecommit.
 
+De hosting van de website blokkeert verzoeken van GitHub-servers (ze krijgen een HTML-pagina in plaats van de JSON). De workflow leest de data daarom uit de privé-repo `RemseyMailjard/www.skills4-it.nl` (branch `master`, die is gelijk aan de live site). Daarvoor is een derde secret nodig:
+
+3. Maak op GitHub onder *Settings → Developer settings → Fine-grained tokens* een token met alleen toegang tot `RemseyMailjard/www.skills4-it.nl` en de permissie *Contents: Read-only*. Zet het als `WEBSITE_REPO_TOKEN`.
+
+Zonder dat secret probeert de workflow de live site, wat meestal mislukt.
+
+Analytics Engine moet één keer per Cloudflare-account worden aangezet (dashboard → *Workers & Pages → Analytics Engine*), anders weigert de deploy met code 10089.
+
 ## Aanmelden bij Anthropic
 
 - **Plugin:** controleer met `claude plugin validate ./plugins/skills4-it --strict` en dien hem in via https://claude.ai/directory/manage. Zie de [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist).

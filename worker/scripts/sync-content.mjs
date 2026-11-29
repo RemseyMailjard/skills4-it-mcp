@@ -30,12 +30,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function load(rel) {
   if (localDir) {
-    return JSON.parse(await readFile(path.join(localDir, rel), 'utf8'));
+    // Sommige bestanden in de website-repo beginnen met een BOM.
+    return JSON.parse((await readFile(path.join(localDir, rel), 'utf8')).replace(/^﻿/, ''));
   }
   const res = await fetch(`${SITE}/${rel}`, {
     headers: { 'User-Agent': 'skills4-it-mcp-sync/1.0' },
   });
   if (!res.ok) throw new Error(`${rel}: HTTP ${res.status}`);
+  // De hosting geeft servers van bijvoorbeeld GitHub soms een HTML-pagina met status 200 in plaats van de data.
+  if (!(res.headers.get('content-type') ?? '').includes('json')) {
+    throw new Error(`${rel}: geen JSON maar ${res.headers.get('content-type')} (geblokkeerd door de hosting?). Gebruik --local.`);
+  }
   const json = await res.json();
   await sleep(1500);
   return json;
