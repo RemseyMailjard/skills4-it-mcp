@@ -20,6 +20,9 @@ function metadata() {
       'Official Skills4-IT MCP server. Search and cite Skills4-IT trainings (programme, price, dates) and the Skills4-IT knowledge base (kennisbank) about Microsoft 365, Copilot, AI, Azure and Power Platform. Content is in Dutch.',
     instructions: INSTRUCTIONS,
     website: content.siteUrl,
+    documentation: `${content.siteUrl}/claude-connector/`,
+    privacyPolicy: `${content.siteUrl}/privacy.html#claude-mcp`,
+    support: 'info@skills4-it.nl',
     transport: 'http',
     tools: TOOLS,
     corpus: {

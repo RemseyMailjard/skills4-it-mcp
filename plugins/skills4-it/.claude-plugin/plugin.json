@@ -1,13 +1,13 @@
 {
   "name": "skills4-it",
   "displayName": "Skills4-IT",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Doorzoek de trainingen en de kennisbank van Skills4-IT: programma, prijzen, startdata en praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform.",
   "author": {
     "name": "Skills4-IT",
     "url": "https://www.skills4-it.nl"
   },
-  "homepage": "https://www.skills4-it.nl",
+  "homepage": "https://www.skills4-it.nl/claude-connector/",
   "repository": "https://github.com/RemseyMailjard/skills4-it-mcp",
   "license": "MIT",
   "keywords": ["skills4-it", "microsoft", "copilot", "training", "kennisbank", "certificering"],
