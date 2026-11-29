@@ -1,14 +1,15 @@
 import { createMcpHandler } from 'agents/mcp/server';
 import rawContent from './generated/content.json';
+import { record, TOOLS } from './metrics.ts';
 import { createServerFactory, INSTRUCTIONS, SERVER_INFO } from './server.ts';
 import type { Content } from './types.ts';
+
+type Env = { TOOL_CALLS?: AnalyticsEngineDataset };
 
 const content = rawContent as unknown as Content;
 // Openbaar adres: www.skills4-it.nl/mcp stuurt via mcp.php door naar deze Worker.
 const PUBLIC_URL = 'https://www.skills4-it.nl/mcp';
 const factory = createServerFactory(content);
-
-const TOOLS = ['search_trainings', 'get_training', 'search_knowledge_base', 'get_article', 'list_categories'];
 
 function metadata() {
   return {
@@ -46,6 +47,8 @@ export default {
       if (request.method === 'GET' && !accept.includes('text/event-stream')) return json(metadata());
       // Gewone JSON-antwoorden in plaats van SSE: de server stuurt geen meldingen en de
       // doorgifte via PHP op de website hoeft zo niets te streamen.
+      // Tellen gebeurt op een kopie van het verzoek en na het antwoord (zie metrics.ts).
+      ctx.waitUntil(record(request.clone(), env.TOOL_CALLS));
       return createMcpHandler(factory, { route: '/mcp', responseMode: 'json' })(request, env, ctx);
     }
 
@@ -54,4 +57,4 @@ export default {
 
     return json({ error: 'Not found. The MCP endpoint is /mcp.' }, 404);
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;

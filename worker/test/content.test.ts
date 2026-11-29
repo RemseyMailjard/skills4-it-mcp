@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { absolutize, htmlToMarkdown } from '../src/build-content.ts';
+import { absolutize, connectorsMd, htmlToMarkdown, promptsMd } from '../src/build-content.ts';
+import { tagLinks, withUtm } from '../src/links.ts';
+import { metricsFrom } from '../src/metrics.ts';
 import { index, normalize, search } from '../src/search.ts';
 import { splitParts } from '../src/server.ts';
 import type { Content } from '../src/types.ts';
@@ -65,4 +67,101 @@ test('lange artikelen worden niet midden in een codeblok geknipt', () => {
       assert.equal(fences % 2, 0, `${a.slug}: open codeblok in een deel`);
     }
   }
+});
+
+test('connectoren: wat de catalogus noemt, de waarschuwing, notities en bronnen', () => {
+  const md = connectorsMd({
+    lead: 'Per app.',
+    items: [
+      {
+        app: 'HubSpot',
+        search: 'Hubspot MCP',
+        description: 'Deals ophalen',
+        can: { read: true, create: null, modify: null, send: null },
+        note: 'Niet wijzigen.',
+      },
+    ],
+    notes: ['**Beheer:** eerst de beheerder.'],
+    sources: [{ label: 'Plugins', url: 'https://learn.microsoft.com/x' }],
+  });
+  const lines = md.split('\n');
+  assert.ok(lines.includes('- **HubSpot** (zoek op "Hubspot MCP"): Deals ophalen'));
+  assert.ok(
+    lines.includes(
+      '  - Lezen: Ja · Aanmaken of opslaan: Niet genoemd · Wijzigen in de app: Niet genoemd · Versturen of publiceren: Niet genoemd',
+    ),
+  );
+  assert.ok(lines.includes('  - Let op: Niet wijzigen.'));
+  assert.ok(lines.includes('- **Beheer:** eerst de beheerder.'));
+  assert.ok(lines.includes('- [Plugins](https://learn.microsoft.com/x)'));
+});
+
+test('prompts: nummer, type, apps, labels en wat de prompt oplevert', () => {
+  const md = promptsMd({
+    safety: 'Vraag akkoord.',
+    categories: [
+      {
+        title: 'Sales',
+        items: [
+          {
+            nr: 1,
+            title: 'Offerte',
+            apps: ['HubSpot', 'Word'],
+            type: 'concept',
+            workflow: true,
+            schedule: true,
+            outputs: ['Offerte in Word', 'Conceptmail'],
+            code: 'Maak een offerte.',
+          },
+        ],
+      },
+    ],
+  });
+  assert.ok(md.includes('### Sales'));
+  assert.ok(md.includes('**1. Offerte**'));
+  assert.ok(md.includes('_Type: Maakt concepten (jij beslist wat er wordt verstuurd) · Apps: HubSpot, Word'));
+  assert.ok(md.includes(' · Gecombineerde workflow · Geschikt om te plannen · Levert op: Offerte in Word, Conceptmail_'));
+  assert.ok(md.includes('```text\nMaak een offerte.\n```'));
+  assert.ok(md.includes('veiligheidsinstructie'));
+  assert.ok(!md.includes('Vraag akkoord'), 'de veiligheidstekst staat al als codeblok in het artikel');
+});
+
+test('de Cowork-gids geeft per connector en per prompt de details door', () => {
+  const guide = content.articles.find((a) => a.slug === 'copilot-cowork-connector-guide');
+  assert.ok(guide);
+  assert.match(guide.markdown, /Lezen: Ja/);
+  assert.match(guide.markdown, /Let op: /);
+  assert.match(guide.markdown, /Levert op: /);
+  assert.match(guide.markdown, /Type: (Leest en rapporteert|Maakt concepten|Actie na jouw akkoord)/);
+});
+
+test('links naar de site krijgen utm_source=claude en utm_medium=mcp, ankers blijven werken', () => {
+  const utm = 'utm_source=claude&utm_medium=mcp';
+  assert.equal(withUtm(`${SITE}/trainingen/ab-730/`), `${SITE}/trainingen/ab-730/?${utm}`);
+  assert.equal(withUtm(`${SITE}/kennisbank/x/#prompt-03`), `${SITE}/kennisbank/x/?${utm}#prompt-03`);
+  assert.equal(withUtm(`${SITE}/x/?a=1`), `${SITE}/x/?a=1&${utm}`);
+  assert.equal(withUtm(`${SITE}/x/?utm_source=nieuwsbrief`), `${SITE}/x/?utm_source=nieuwsbrief`);
+  assert.equal(
+    tagLinks(`URL: ${SITE}/trainingen/a/\nZie [b](${SITE}/kennisbank/b/). Of ${SITE}/contact.html. En [c](https://learn.microsoft.com/c).`),
+    `URL: ${SITE}/trainingen/a/?${utm}\nZie [b](${SITE}/kennisbank/b/?${utm}). Of ${SITE}/contact.html?${utm}. En [c](https://learn.microsoft.com/c).`,
+  );
+  assert.equal(tagLinks(SITE), `${SITE}/?${utm}`);
+});
+
+test('tellen: alleen toolnaam en clientnaam, nooit de argumenten', () => {
+  const metrics = metricsFrom([
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'claude-ai', version: '1' } } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'search_trainings', arguments: { query: 'geheim' } } },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'iets anders' } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+  ]);
+  assert.deepEqual(metrics, [
+    { kind: 'initialize', name: 'claude-ai' },
+    { kind: 'tool', name: 'search_trainings' },
+    { kind: 'tool', name: 'unknown' },
+  ]);
+  assert.ok(!JSON.stringify(metrics).includes('geheim'));
+  const long = metricsFrom({ method: 'initialize', params: { clientInfo: { name: `<script>${'x'.repeat(80)}` } } });
+  assert.equal(long[0].name, 'script' + 'x'.repeat(34));
+  assert.deepEqual(metricsFrom(null), []);
 });

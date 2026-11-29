@@ -8,5 +8,8 @@
   // De DNS van skills4-it.nl staat bij Cloud86, niet bij Cloudflare. De Worker draait daarom op
   // workers.dev; www.skills4-it.nl/mcp stuurt verzoeken door via mcp.php op de website.
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  // Telt per tool hoe vaak hij wordt aangeroepen en welke clients verbinden; nooit de vraag zelf.
+  // Gratis tot 100.000 datapunten per dag. Zie src/metrics.ts en de README.
+  "analytics_engine_datasets": [{ "binding": "TOOL_CALLS", "dataset": "skills4_it_mcp" }]
 }

@@ -51,7 +51,26 @@ worker/                           Cloudflare Worker met de MCP-server
   src/generated/content.json      meegebundelde inhoud
   src/search.ts                   zoeken (Nederlands, examencodes, samenstellingen)
   src/server.ts                   de MCP-tools
+  src/links.ts                    campagneparameters op links naar de site
+  src/metrics.ts                  telt aanroepen per tool en per client
   src/index.ts                    Worker: /mcp, / (beschrijving), /health
+```
+
+## Meten
+
+**Bezoeken via Claude.** Elke link naar `www.skills4-it.nl` in een antwoord van de server krijgt `utm_source=claude&utm_medium=mcp`. Ankers blijven werken, en een link die al een `utm_source` heeft, houdt die. In GA4 zie je deze bezoeken onder *Acquisitie → Verkeersacquisitie* als bron/medium `claude / mcp`.
+
+**Gebruik per tool.** De Worker telt elke `tools/call` met alleen de naam van de tool, en elke `initialize` met de naam van de client (zoals `claude-ai`). De argumenten, dus wat iemand zoekt of vraagt, worden nooit opgeslagen of gelogd. De tellingen gaan naar Workers Analytics Engine (dataset `skills4_it_mcp`, gratis tot 100.000 datapunten per dag) en als logregel `{"event":"mcp",...}` naar Workers Logs.
+
+Opvragen met een API-token met het recht *Account Analytics Read*:
+
+```
+curl "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/analytics_engine/sql" \
+  -H "Authorization: Bearer $CLOUDFLARE_ANALYTICS_TOKEN" \
+  -d "SELECT blob1 AS soort, blob2 AS naam, SUM(_sample_interval) AS aantal
+      FROM skills4_it_mcp
+      WHERE timestamp > NOW() - INTERVAL '30' DAY
+      GROUP BY soort, naam ORDER BY aantal DESC"
 ```
 
 De inhoud wordt bij het bouwen meegebundeld in plaats van per verzoek opgehaald. Het parsen van de volledige kennisbank kost tientallen milliseconden CPU, meer dan de limiet van 10 ms per verzoek in het gratis Workers-abonnement. Zo blijft de server snel en wordt de website niet bij elke vraag bevraagd.
@@ -78,7 +97,12 @@ npm run deploy
 
 De Worker draait op `skills4-it-mcp.remsey-mailjard.workers.dev`. De DNS van `skills4-it.nl` staat bij Cloud86, daarom stuurt `mcp.php` op de website (repo `www.skills4-it.nl`) verzoeken op `https://www.skills4-it.nl/mcp` door naar de Worker. Verandert de Worker-URL, pas dan `MCP_UPSTREAM` in `mcp.php` aan.
 
-De GitHub Action `sync-deploy.yml` haalt elke nacht de actuele inhoud op en deployt alleen als er iets veranderd is. Zet daarvoor de secrets `CLOUDFLARE_API_TOKEN` en `CLOUDFLARE_ACCOUNT_ID` in de repository.
+De GitHub Action `sync-deploy.yml` haalt elke nacht de actuele inhoud op en deployt alleen als er iets veranderd is. Een push naar `main` die `worker/` raakt, deployt altijd. Daarvoor zijn twee repository-secrets nodig:
+
+1. Maak in het Cloudflare-dashboard onder *Mijn profiel → API-tokens* een token met de sjabloon **Edit Cloudflare Workers**.
+2. Zet in GitHub onder *Settings → Secrets and variables → Actions* het secret `CLOUDFLARE_API_TOKEN` (het token) en `CLOUDFLARE_ACCOUNT_ID` (staat rechts op de overzichtspagina van *Workers & Pages*).
+
+Zonder die secrets mislukt de stap *Deploy*; de inhoud wordt dan wel gesynchroniseerd en gecommit.
 
 ## Aanmelden bij Anthropic
 

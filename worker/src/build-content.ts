@@ -245,14 +245,7 @@ function blockToMarkdown(b: any, siteUrl: string): string {
         .filter(Boolean)
         .join('\n\n');
     case 'connectors':
-      return [
-        b.lead ?? '',
-        ...(b.items ?? []).map(
-          (c: any) => `- **${c.app}**${c.search ? ` (zoek op "${c.search}")` : ''}: ${c.description ?? ''}`,
-        ),
-      ]
-        .filter(Boolean)
-        .join('\n');
+      return connectorsMd(b);
     case 'prompts':
       return promptsMd(b);
     case 'examples':
@@ -266,14 +259,65 @@ function blockToMarkdown(b: any, siteUrl: string): string {
   }
 }
 
-function promptsMd(b: any): string {
+// Wat de connectorenkaarten op de site tonen: per app wat de catalogus van Microsoft noemt.
+// `true` is "Ja", `null` is "Niet genoemd" (niet: "kan niet").
+const CAPABILITIES: [string, string][] = [
+  ['read', 'Lezen'],
+  ['create', 'Aanmaken of opslaan'],
+  ['modify', 'Wijzigen in de app'],
+  ['send', 'Versturen of publiceren'],
+];
+
+export function connectorsMd(b: any): string {
   const out: string[] = [];
+  if (b.lead) out.push(b.lead);
+  const items = (b.items ?? []).map((c: any) => {
+    const lines = [`- **${c.app}**${c.search ? ` (zoek op "${c.search}")` : ''}: ${c.description ?? ''}`];
+    if (c.can) {
+      const caps = CAPABILITIES.filter(([k]) => k in c.can).map(([k, label]) => `${label}: ${c.can[k] === true ? 'Ja' : 'Niet genoemd'}`);
+      if (caps.length) lines.push(`  - ${caps.join(' · ')}`);
+    }
+    if (c.note) lines.push(`  - Let op: ${c.note}`);
+    return lines.join('\n');
+  });
+  if (items.length) out.push(items.join('\n'));
+  if (b.notes?.length) out.push(listMd(b.notes));
+  if (b.sources?.length) out.push(['**Bronnen**', ...b.sources.map((s: any) => `- [${s.label}](${s.url})`)].join('\n'));
+  return out.join('\n\n');
+}
+
+// Dezelfde woorden als de labels in de promptbibliotheek (js/prompt-explorer-model.js op de site).
+const PROMPT_TYPES: Record<string, string> = {
+  lezen: 'Leest en rapporteert (verstuurt en wijzigt niets)',
+  concept: 'Maakt concepten (jij beslist wat er wordt verstuurd)',
+  akkoord: 'Actie na jouw akkoord (kan na goedkeuring iets aanmaken, publiceren of versturen)',
+};
+
+export function promptMeta(p: any): string {
+  const parts: string[] = [];
+  if (PROMPT_TYPES[p.type]) parts.push(`Type: ${PROMPT_TYPES[p.type]}`);
+  if (p.apps?.length) parts.push(`Apps: ${p.apps.join(', ')}`);
+  if (p.workflow) parts.push('Gecombineerde workflow');
+  if (p.schedule) parts.push('Geschikt om te plannen');
+  if (p.outputs?.length) parts.push(`Levert op: ${p.outputs.join(', ')}`);
+  return parts.join(' · ');
+}
+
+export function promptsMd(b: any): string {
+  const out: string[] = [];
+  // De tekst zelf staat als los codeblok in het artikel; hier alleen het advies om hem mee te sturen.
+  if (b.safety) out.push('_Zet de veiligheidsinstructie uit dit artikel onder elke prompt die je gebruikt._');
   for (const cat of b.categories ?? []) {
     out.push(`### ${cat.title ?? cat.name ?? ''}`.trim());
     for (const p of cat.items ?? cat.prompts ?? []) {
       const title = p.title ?? p.label ?? '';
       const text = p.text ?? p.prompt ?? p.code ?? '';
-      out.push([title ? `**${title}**` : '', text ? '```text\n' + text + '\n```' : ''].filter(Boolean).join('\n'));
+      const meta = promptMeta(p);
+      out.push(
+        [title ? `**${p.nr ? `${p.nr}. ` : ''}${title}**` : '', meta ? `_${meta}_` : '', text ? '```text\n' + text + '\n```' : '']
+          .filter(Boolean)
+          .join('\n'),
+      );
     }
   }
   for (const p of b.items ?? []) {
