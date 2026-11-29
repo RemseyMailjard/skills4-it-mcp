@@ -1,0 +1,53 @@
+import { createMcpHandler } from 'agents/mcp/server';
+import rawContent from './generated/content.json';
+import { createServerFactory, INSTRUCTIONS, SERVER_INFO } from './server.ts';
+import type { Content } from './types.ts';
+
+const content = rawContent as unknown as Content;
+const factory = createServerFactory(content);
+
+const TOOLS = ['search_trainings', 'get_training', 'search_knowledge_base', 'get_article', 'list_categories'];
+
+function metadata(origin: string) {
+  return {
+    name: SERVER_INFO.name,
+    title: 'Skills4-IT',
+    version: SERVER_INFO.version,
+    description:
+      'Official Skills4-IT MCP server. Search and cite Skills4-IT trainings (programme, price, dates) and the Skills4-IT knowledge base (kennisbank) about Microsoft 365, Copilot, AI, Azure and Power Platform. Content is in Dutch.',
+    instructions: INSTRUCTIONS,
+    website: content.siteUrl,
+    transport: 'http',
+    tools: TOOLS,
+    corpus: {
+      trainings: content.trainings.length,
+      articles: content.articles.length,
+      updated: content.generatedAt,
+    },
+    configuration: { type: 'http', url: `${origin}/mcp` },
+  };
+}
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data, null, 2), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' },
+  });
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/mcp') {
+      // Een browser of curl zonder MCP-headers krijgt de beschrijving van de server te zien.
+      const accept = request.headers.get('accept') ?? '';
+      if (request.method === 'GET' && !accept.includes('text/event-stream')) return json(metadata(url.origin));
+      return createMcpHandler(factory, { route: '/mcp' })(request, env, ctx);
+    }
+
+    if (url.pathname === '/' && request.method === 'GET') return json(metadata(url.origin));
+    if (url.pathname === '/health') return json({ ok: true, updated: content.generatedAt });
+
+    return json({ error: 'Not found. The MCP endpoint is /mcp.' }, 404);
+  },
+} satisfies ExportedHandler;

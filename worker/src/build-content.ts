@@ -1,0 +1,357 @@
+// Zet de ruwe JSON van de website om naar een compacte vorm voor de MCP-server.
+// Draait in het sync-script (Node), niet in de Worker.
+
+import type { Article, Category, Content, Training, TrainingEvent } from './types.ts';
+
+type Raw = {
+  trainingen: any;
+  artikelen: any;
+  kennisbankIndex: any;
+};
+
+type Options = { siteUrl: string; today: string };
+
+// Blokken die alleen interactie of opmaak op de site zijn en geen leesbare inhoud hebben.
+const SKIP_BLOCKS = new Set([
+  'guide-actions',
+  'tipfilter',
+  'ai-geletterdheid',
+  'cluster',
+  'tool',
+  'contextual-cta',
+  'schema',
+  'image',
+]);
+
+export function buildContent(raw: Raw, { siteUrl, today }: Options): Content {
+  const trainingCategories: Category[] = (raw.trainingen.categories ?? []).map((c: any) => ({
+    id: c.id,
+    name: c.name,
+    description: c.description ?? '',
+  }));
+
+  const trainingTitles = new Map<string, string>();
+  for (const t of raw.trainingen.trainings ?? []) trainingTitles.set(t.slug, t.title);
+
+  const trainings: Training[] = (raw.trainingen.trainings ?? [])
+    .filter((t: any) => t.status === 'published')
+    .map((t: any) => toTraining(t, siteUrl, today, trainingCategories));
+
+  const indexUrls = new Map<string, string>();
+  for (const a of raw.kennisbankIndex.articles ?? []) if (a.url) indexUrls.set(a.slug, a.url);
+
+  const articleCategories: Category[] = Object.values(raw.artikelen.categories ?? {}).map((c: any) => ({
+    id: c.id,
+    name: c.name,
+    description: c.description ?? '',
+  }));
+
+  const articles: Article[] = (raw.artikelen.articles ?? [])
+    .filter((a: any) => !a.publishedDate || a.publishedDate <= today)
+    .map((a: any) => {
+      const url = indexUrls.get(a.slug) ?? `${siteUrl}/kennisbank/${a.slug}/`;
+      return {
+        slug: a.slug,
+        title: a.title,
+        excerpt: a.excerpt ?? '',
+        category: a.category ?? '',
+        tags: a.tags ?? [],
+        publishedDate: a.publishedDate ?? '',
+        modifiedDate: a.modifiedDate ?? a.publishedDate ?? '',
+        readTime: a.readTime ?? '',
+        author: a.author?.name ?? '',
+        url,
+        pdfUrl: a.pdf ? `${siteUrl}/gidsen/${a.slug}.pdf` : undefined,
+        relatedTrainings: [] as string[],
+        markdown: articleMarkdown(a.content, url, siteUrl),
+      };
+    });
+
+  // Koppel trainingen aan artikelen in beide richtingen.
+  const articleBySlug = new Map(articles.map((a) => [a.slug, a]));
+  for (const t of trainings) {
+    for (const slug of t.relatedArticles) {
+      const a = articleBySlug.get(slug);
+      if (a && !a.relatedTrainings.includes(t.slug)) a.relatedTrainings.push(t.slug);
+    }
+  }
+  for (const a of raw.kennisbankIndex.articles ?? []) {
+    const art = articleBySlug.get(a.slug);
+    if (!art) continue;
+    for (const id of a.trainings ?? []) {
+      const t = trainings.find((x) => x.slug === id || x.id === id);
+      if (t && !art.relatedTrainings.includes(t.slug)) art.relatedTrainings.push(t.slug);
+    }
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    siteUrl,
+    trainingCategories,
+    articleCategories,
+    trainings,
+    articles,
+  };
+}
+
+function toTraining(t: any, siteUrl: string, today: string, cats: Category[]): Training {
+  const url = `${siteUrl}/trainingen/${t.slug}/`;
+  const events: TrainingEvent[] = (t.scheduledEvents ?? [])
+    .filter((e: any) => e.date >= today && e.status !== 'cancelled' && e.status !== 'geannuleerd')
+    .sort((a: any, b: any) => a.date.localeCompare(b.date))
+    .map((e: any) => ({
+      date: e.date,
+      mode: e.mode ?? '',
+      startTime: e.startTime ?? '',
+      endTime: e.endTime ?? '',
+      status: e.status ?? '',
+    }));
+
+  return {
+    id: t.id,
+    slug: t.slug,
+    title: t.title,
+    shortTitle: t.shortTitle ?? '',
+    description: t.description ?? '',
+    longDescription: t.longDescription ?? '',
+    category: t.category,
+    categoryName: cats.find((c) => c.id === t.category)?.name ?? t.category,
+    extraCategories: t.extraCategories ?? [],
+    topic: t.topic ?? '',
+    level: t.level ?? '',
+    duration: t.duration ?? '',
+    deliveryModes: t.deliveryModes ?? [],
+    price: priceText(t),
+    courseCode: t.courseCode ?? '',
+    certification: typeof t.certification === 'string' ? t.certification : t.certification?.name ?? '',
+    targetAudience: t.targetAudience ?? '',
+    prerequisites: t.prerequisites ?? '',
+    learningOutcomes: t.learningOutcomes ?? [],
+    topics: t.topics ?? [],
+    agenda: (t.agenda ?? []).map((a: any) => ({
+      time: a.time ?? '',
+      topic: a.topic ?? '',
+      description: a.description ?? '',
+    })),
+    modules: (t.contentSections ?? []).map((s: any) => ({
+      title: s.title ?? '',
+      intro: s.intro ?? '',
+      items: s.items ?? [],
+      example: s.example ?? '',
+    })),
+    materials: t.materials ?? [],
+    faq: (t.faq ?? []).map((f: any) => ({ question: f.question, answer: f.answer })),
+    events,
+    relatedArticles: t.relatedArticles ?? [],
+    url,
+  };
+}
+
+function priceText(t: any): string {
+  if (t.priceLabel) return t.priceNote ? `${t.priceLabel} (${t.priceNote})` : t.priceLabel;
+  if (typeof t.price !== 'number') return 'Prijs op aanvraag';
+  if (t.price === 0) return 'Gratis';
+  const euro = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(
+    t.price,
+  );
+  return `${euro} per deelnemer, ${t.priceIncludesVat ? 'incl.' : 'excl.'} btw`;
+}
+
+// ---------- Artikelinhoud naar Markdown ----------
+
+export function articleMarkdown(content: unknown, articleUrl: string, siteUrl: string): string {
+  if (typeof content === 'string') return absolutize(htmlToMarkdown(content), articleUrl, siteUrl);
+  if (!Array.isArray(content)) return '';
+  const out: string[] = [];
+  for (const block of content) {
+    if (!block || typeof block !== 'object') continue;
+    if (block.type === 'gate') {
+      out.push(
+        `_De rest van dit artikel staat op de website achter een gratis aanmelding: ${articleUrl}_`,
+      );
+      break;
+    }
+    const md = blockToMarkdown(block, siteUrl);
+    if (md) out.push(md.trim());
+  }
+  return absolutize(out.filter(Boolean).join('\n\n'), articleUrl, siteUrl);
+}
+
+function blockToMarkdown(b: any, siteUrl: string): string {
+  if (SKIP_BLOCKS.has(b.type)) return '';
+  switch (b.type) {
+    case 'intro':
+    case 'text':
+      return b.text ?? '';
+    case 'heading':
+      return `${'#'.repeat(Math.min(Math.max(b.level ?? 2, 2), 4))} ${b.text}`;
+    case 'quote':
+      return `> ${b.text}`;
+    case 'list':
+      return listMd(b.items, b.ordered);
+    case 'box':
+    case 'guide':
+    case 'cta':
+    case 'result': {
+      const parts = [b.title || b.name ? `**${b.title ?? b.name}**` : '', b.text ?? b.content ?? '', listMd(b.items)];
+      if (b.button?.href) parts.push(`[${b.button.label ?? 'Meer informatie'}](${b.button.href})`);
+      return parts.filter(Boolean).join('\n\n');
+    }
+    case 'gate-end': {
+      const links = (b.links ?? []).map((l: any) => `- [${l.label}](${l.href})`).join('\n');
+      return [b.title ? `**${b.title}**` : '', b.text ?? '', links].filter(Boolean).join('\n\n');
+    }
+    case 'table':
+      return tableMd(b.headers ?? [], b.rows ?? []);
+    case 'code':
+      return [b.label ? `**${b.label}**` : '', '```' + (b.language === 'prompt' ? 'text' : b.language ?? ''), b.code ?? '', '```']
+        .filter((x, i) => i > 0 || x)
+        .join('\n');
+    case 'faq':
+      return [
+        '## Veelgestelde vragen',
+        ...(b.items ?? []).map((f: any) => `**${f.question}**\n\n${f.answer}`),
+      ].join('\n\n');
+    case 'sources':
+      return ['**Bronnen**', ...(b.items ?? []).map((s: any) => `- [${s.label}](${s.url})`)].join('\n');
+    case 'readmore':
+      return [
+        b.heading ? `**${b.heading}**` : '',
+        b.lead ?? '',
+        ...(b.items ?? []).map((i: any) => `- [${i.slug}](${siteUrl}/kennisbank/${i.slug}/): ${i.text ?? ''}`),
+      ]
+        .filter(Boolean)
+        .join('\n');
+    case 'video':
+      return [
+        b.heading ? `**${b.heading}**` : '',
+        `${b.title ?? 'Video'}: https://www.youtube.com/watch?v=${b.youtubeId}`,
+        b.description ?? '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+    case 'dialogue':
+      return [b.label ? `**${b.label}**` : '', ...(b.items ?? []).map((d: any) => `- **${d.who}:** ${d.text}`)]
+        .filter(Boolean)
+        .join('\n');
+    case 'compare':
+      return [
+        b.title ? `**${b.title}**` : '',
+        b.lead ?? '',
+        ...(b.columns ?? []).map(
+          (c: any) => `**${c.name}**${c.summary ? ` – ${c.summary}` : ''}\n${listMd(c.points)}`,
+        ),
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+    case 'connectors':
+      return [
+        b.lead ?? '',
+        ...(b.items ?? []).map(
+          (c: any) => `- **${c.app}**${c.search ? ` (zoek op "${c.search}")` : ''}: ${c.description ?? ''}`,
+        ),
+      ]
+        .filter(Boolean)
+        .join('\n');
+    case 'prompts':
+      return promptsMd(b);
+    case 'examples':
+      return (b.items ?? [])
+        .map((e: any) => [`### ${e.nr ? `${e.nr}. ` : ''}${e.title}`, e.intro ?? e.card ?? ''].filter(Boolean).join('\n\n'))
+        .join('\n\n');
+    case 'tags':
+      return '';
+    default:
+      return genericText(b);
+  }
+}
+
+function promptsMd(b: any): string {
+  const out: string[] = [];
+  for (const cat of b.categories ?? []) {
+    out.push(`### ${cat.title ?? cat.name ?? ''}`.trim());
+    for (const p of cat.items ?? cat.prompts ?? []) {
+      const title = p.title ?? p.label ?? '';
+      const text = p.text ?? p.prompt ?? p.code ?? '';
+      out.push([title ? `**${title}**` : '', text ? '```text\n' + text + '\n```' : ''].filter(Boolean).join('\n'));
+    }
+  }
+  for (const p of b.items ?? []) {
+    const text = typeof p === 'string' ? p : p.text ?? p.prompt ?? '';
+    if (text) out.push('```text\n' + text + '\n```');
+  }
+  return out.filter((x) => x && x !== '###').join('\n\n');
+}
+
+function genericText(b: any): string {
+  const parts: string[] = [];
+  if (b.title) parts.push(`**${b.title}**`);
+  for (const key of ['lead', 'text', 'content']) if (typeof b[key] === 'string') parts.push(b[key]);
+  if (Array.isArray(b.items) && b.items.every((i: unknown) => typeof i === 'string')) parts.push(listMd(b.items));
+  return parts.filter(Boolean).join('\n\n');
+}
+
+function listMd(items: unknown, ordered = false): string {
+  if (!Array.isArray(items)) return '';
+  return items
+    .map((it, i) => {
+      const text = typeof it === 'string' ? it : (it as any)?.text ?? (it as any)?.title ?? '';
+      return text ? `${ordered ? `${i + 1}.` : '-'} ${text}` : '';
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
+function tableMd(headers: string[], rows: unknown[][]): string {
+  if (!headers.length && !rows.length) return '';
+  const cell = (v: unknown) => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  const head = headers.length ? headers : (rows[0] ?? []).map(() => '');
+  return [
+    `| ${head.map(cell).join(' | ')} |`,
+    `| ${head.map(() => '---').join(' | ')} |`,
+    ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`),
+  ].join('\n');
+}
+
+export function htmlToMarkdown(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_, l, t) => `\n\n${'#'.repeat(Math.max(2, Number(l)))} ${t}\n\n`)
+    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '\n- $1')
+    .replace(/<a [^>]*href=["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)')
+    .replace(/<(strong|b)>([\s\S]*?)<\/\1>/gi, '**$2**')
+    .replace(/<(em|i)>([\s\S]*?)<\/\1>/gi, '_$2_')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|ul|ol|table|tr|section)>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// Maakt relatieve links in Markdown absoluut, zodat Claude ze als bron kan tonen.
+export function absolutize(md: string, articleUrl: string, siteUrl: string): string {
+  return md.replace(/\]\(([^)\s]+)\)/g, (_, href: string) => `](${absoluteHref(href, articleUrl, siteUrl)})`);
+}
+
+function absoluteHref(href: string, articleUrl: string, siteUrl: string): string {
+  if (/^(https?:|mailto:|tel:)/i.test(href)) return href;
+  if (href.startsWith('#')) return articleUrl + href;
+  if (href.startsWith('/')) return siteUrl + href;
+  // Kennisbanklinks staan als "slug.html" of "slug.html#anker" in de bron.
+  const kb = href.match(/^(?:\.\/)?([a-z0-9-]+)\.html(#.*)?$/i);
+  if (kb) return `${siteUrl}/kennisbank/${kb[1]}/${kb[2] ?? ''}`;
+  // Overige relatieve links zijn in de bron geschreven vanuit de map /kennisbank/.
+  try {
+    return new URL(href, `${siteUrl}/kennisbank/`).toString();
+  } catch {
+    return href;
+  }
+}

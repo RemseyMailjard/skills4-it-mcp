@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// Haalt de openbare data van www.skills4-it.nl op en schrijft een compacte versie
+// naar src/generated/content.json, die in de Worker wordt meegebundeld.
+//
+//   node scripts/sync-content.mjs                 # vanaf de live site
+//   node scripts/sync-content.mjs --local <map>   # vanaf een lokale checkout van de site
+//
+// De verzoeken naar de live site gaan na elkaar, met een korte pauze ertussen.
+
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildContent } from '../src/build-content.ts';
+
+const SITE = 'https://www.skills4-it.nl';
+const FILES = {
+  trainingen: 'data/trainingen.json',
+  artikelen: 'kennisbank/data/artikelen.json',
+  kennisbankIndex: 'data/kennisbank.json',
+};
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const outFile = path.join(here, '..', 'src', 'generated', 'content.json');
+
+const args = process.argv.slice(2);
+const localIndex = args.indexOf('--local');
+const localDir = localIndex >= 0 ? args[localIndex + 1] : null;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function load(rel) {
+  if (localDir) {
+    return JSON.parse(await readFile(path.join(localDir, rel), 'utf8'));
+  }
+  const res = await fetch(`${SITE}/${rel}`, {
+    headers: { 'User-Agent': 'skills4-it-mcp-sync/1.0' },
+  });
+  if (!res.ok) throw new Error(`${rel}: HTTP ${res.status}`);
+  const json = await res.json();
+  await sleep(1500);
+  return json;
+}
+
+const raw = {};
+for (const [key, rel] of Object.entries(FILES)) {
+  raw[key] = await load(rel);
+}
+
+const today = new Date().toISOString().slice(0, 10);
+const content = buildContent(raw, { siteUrl: SITE, today });
+
+await mkdir(path.dirname(outFile), { recursive: true });
+await writeFile(outFile, JSON.stringify(content));
+
+const kb = Buffer.byteLength(JSON.stringify(content)) / 1024;
+console.log(
+  `Geschreven: ${content.trainings.length} trainingen, ${content.articles.length} artikelen, ` +
+    `${kb.toFixed(0)} kB (${localDir ? 'lokaal' : SITE}).`,
+);

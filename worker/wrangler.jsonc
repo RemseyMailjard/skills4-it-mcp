@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skills4-it-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Eigen subdomein. Vereist dat skills4-it.nl als zone in hetzelfde Cloudflare-account staat;
+  // zo niet, haal "routes" weg en gebruik de workers.dev-URL.
+  "routes": [{ "pattern": "mcp.skills4-it.nl", "custom_domain": true }]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "skills4-it-mcp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Officiële MCP-server van Skills4-IT: doorzoek trainingen en de kennisbank van www.skills4-it.nl vanuit Claude.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "sync": "node scripts/sync-content.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0"
+  }
+}

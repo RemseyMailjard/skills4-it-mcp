@@ -1,0 +1,59 @@
+# Haalt elke nacht de actuele trainingen en kennisbank van www.skills4-it.nl op
+# en deployt de Worker opnieuw als de inhoud is veranderd.
+# Vereist het repository-secret CLOUDFLARE_API_TOKEN (Workers bewerken) en
+# CLOUDFLARE_ACCOUNT_ID.
+name: Sync content en deploy
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['worker/**']
+
+permissions:
+  contents: write
+
+jobs:
+  sync-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci
+      - run: node scripts/sync-content.mjs
+      - run: npm test
+      - run: npx tsc --noEmit
+
+      - name: Inhoud gewijzigd?
+        id: diff
+        run: |
+          # generatedAt verandert altijd; kijk alleen naar de rest van de inhoud.
+          node -e 'const c=require("./src/generated/content.json");delete c.generatedAt;require("fs").writeFileSync("/tmp/new.json",JSON.stringify(c))'
+          git show HEAD:worker/src/generated/content.json > /tmp/old-raw.json 2>/dev/null || echo '{}' > /tmp/old-raw.json
+          node -e 'const c=require("/tmp/old-raw.json");delete c.generatedAt;require("fs").writeFileSync("/tmp/old.json",JSON.stringify(c))'
+          if cmp -s /tmp/new.json /tmp/old.json; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Commit nieuwe inhoud
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "skills4-it-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/generated/content.json
+          git commit -m "content: sync met www.skills4-it.nl"
+          git push
+
+      - name: Deploy
+        if: steps.diff.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

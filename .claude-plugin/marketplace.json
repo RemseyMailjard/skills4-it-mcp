@@ -1,0 +1,17 @@
+{
+  "name": "skills4-it",
+  "description": "Officiële Claude-plugins van Skills4-IT: trainingen en kennisbank van www.skills4-it.nl.",
+  "owner": {
+    "name": "Skills4-IT",
+    "url": "https://www.skills4-it.nl"
+  },
+  "plugins": [
+    {
+      "name": "skills4-it",
+      "source": "./plugins/skills4-it",
+      "description": "Doorzoek de trainingen en de kennisbank van Skills4-IT vanuit Claude: programma, prijzen, startdata en artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform.",
+      "category": "learning",
+      "tags": ["microsoft", "copilot", "training", "certification", "dutch"]
+    }
+  ]
+}
