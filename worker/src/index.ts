@@ -4,11 +4,13 @@ import { createServerFactory, INSTRUCTIONS, SERVER_INFO } from './server.ts';
 import type { Content } from './types.ts';
 
 const content = rawContent as unknown as Content;
+// Openbaar adres: www.skills4-it.nl/mcp stuurt via mcp.php door naar deze Worker.
+const PUBLIC_URL = 'https://www.skills4-it.nl/mcp';
 const factory = createServerFactory(content);
 
 const TOOLS = ['search_trainings', 'get_training', 'search_knowledge_base', 'get_article', 'list_categories'];
 
-function metadata(origin: string) {
+function metadata() {
   return {
     name: SERVER_INFO.name,
     title: 'Skills4-IT',
@@ -24,7 +26,7 @@ function metadata(origin: string) {
       articles: content.articles.length,
       updated: content.generatedAt,
     },
-    configuration: { type: 'http', url: `${origin}/mcp` },
+    configuration: { type: 'http', url: PUBLIC_URL },
   };
 }
 
@@ -41,11 +43,13 @@ export default {
     if (url.pathname === '/mcp') {
       // Een browser of curl zonder MCP-headers krijgt de beschrijving van de server te zien.
       const accept = request.headers.get('accept') ?? '';
-      if (request.method === 'GET' && !accept.includes('text/event-stream')) return json(metadata(url.origin));
-      return createMcpHandler(factory, { route: '/mcp' })(request, env, ctx);
+      if (request.method === 'GET' && !accept.includes('text/event-stream')) return json(metadata());
+      // Gewone JSON-antwoorden in plaats van SSE: de server stuurt geen meldingen en de
+      // doorgifte via PHP op de website hoeft zo niets te streamen.
+      return createMcpHandler(factory, { route: '/mcp', responseMode: 'json' })(request, env, ctx);
     }
 
-    if (url.pathname === '/' && request.method === 'GET') return json(metadata(url.origin));
+    if (url.pathname === '/' && request.method === 'GET') return json(metadata());
     if (url.pathname === '/health') return json({ ok: true, updated: content.generatedAt });
 
     return json({ error: 'Not found. The MCP endpoint is /mcp.' }, 404);

@@ -5,7 +5,8 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // Eigen subdomein. Vereist dat skills4-it.nl als zone in hetzelfde Cloudflare-account staat;
-  // zo niet, haal "routes" weg en gebruik de workers.dev-URL.
-  "routes": [{ "pattern": "mcp.skills4-it.nl", "custom_domain": true }]
+  // De DNS van skills4-it.nl staat bij Cloud86, niet bij Cloudflare. De Worker draait daarom op
+  // workers.dev; www.skills4-it.nl/mcp stuurt verzoeken door via mcp.php op de website.
+  "workers_dev": true,
+  "preview_urls": false
 }

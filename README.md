@@ -2,12 +2,12 @@
 
 Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.nl). Hiermee kan Claude de trainingen en de kennisbank van Skills4-IT doorzoeken en ernaar verwijzen: programma, leerdoelen, prijs, startdata en praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform.
 
-- **MCP-endpoint:** `https://mcp.skills4-it.nl/mcp` (Streamable HTTP, geen login nodig, alleen-lezen)
+- **MCP-endpoint:** `https://www.skills4-it.nl/mcp` (Streamable HTTP, geen login nodig, alleen-lezen)
 - **Inhoud:** Nederlands; Claude antwoordt in de taal van de gebruiker
 
 ## Gebruiken
 
-**Claude.ai en Claude Desktop:** ga naar **Instellingen → Connectors → Custom connector toevoegen** en vul `https://mcp.skills4-it.nl/mcp` in.
+**Claude.ai en Claude Desktop:** ga naar **Instellingen → Connectors → Custom connector toevoegen** en vul `https://www.skills4-it.nl/mcp` in.
 
 **Claude Code als plugin** (met de MCP-server en de skill `skills4-it-advies`):
 
@@ -19,7 +19,7 @@ Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.n
 **Claude Code alleen de server:**
 
 ```
-claude mcp add --transport http skills4-it https://mcp.skills4-it.nl/mcp
+claude mcp add --transport http skills4-it https://www.skills4-it.nl/mcp
 ```
 
 ## Tools
@@ -76,7 +76,7 @@ npx wrangler login
 npm run deploy
 ```
 
-`wrangler.jsonc` koppelt de Worker aan `mcp.skills4-it.nl`. Dat werkt alleen als de zone `skills4-it.nl` in hetzelfde Cloudflare-account staat. Is dat niet zo, haal dan `routes` weg en gebruik de `workers.dev`-URL, of maak bij je DNS-provider een CNAME aan.
+De Worker draait op `skills4-it-mcp.remsey-mailjard.workers.dev`. De DNS van `skills4-it.nl` staat bij Cloud86, daarom stuurt `mcp.php` op de website (repo `www.skills4-it.nl`) verzoeken op `https://www.skills4-it.nl/mcp` door naar de Worker. Verandert de Worker-URL, pas dan `MCP_UPSTREAM` in `mcp.php` aan.
 
 De GitHub Action `sync-deploy.yml` haalt elke nacht de actuele inhoud op en deployt alleen als er iets veranderd is. Zet daarvoor de secrets `CLOUDFLARE_API_TOKEN` en `CLOUDFLARE_ACCOUNT_ID` in de repository.
 
