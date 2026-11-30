@@ -2,7 +2,7 @@
 
 Met deze plugin zoekt Claude in de trainingen en de kennisbank van [Skills4-IT](https://www.skills4-it.nl), een Nederlandse IT-opleider. Claude vindt zo trainingen (programma, prijs, startdata) en praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform, en noemt altijd de pagina waar het antwoord vandaan komt.
 
-Volledige documentatie met alle stappen: https://www.skills4-it.nl/claude-connector/
+Volledige documentatie met alle stappen: https://www.skills4-it.nl/mcp-server/
 
 ## Wat de plugin bevat
 
@@ -18,7 +18,7 @@ Volledige documentatie met alle stappen: https://www.skills4-it.nl/claude-connec
 
 ## Wat de plugin wel en niet doet
 
-De plugin voert geen code uit op je computer en verandert geen instellingen. Claude stuurt alleen de zoekwoorden of de naam van een training of artikel naar de server, en krijgt openbare informatie van www.skills4-it.nl terug. De server slaat je vragen niet op; hij telt alleen welke tool is gebruikt en welke app verbond. Zie de [privacyverklaring](https://www.skills4-it.nl/privacy.html#claude-mcp).
+De plugin voert geen code uit op je computer en verandert geen instellingen. Claude stuurt alleen de zoekwoorden of de naam van een training of artikel naar de server, en krijgt openbare informatie van www.skills4-it.nl terug. De server slaat je vragen niet op; hij telt alleen welke tool is gebruikt en welke app verbond. Zie de [privacyverklaring](https://www.skills4-it.nl/privacy.html#mcp-server).
 
 ## Voorbeeldvragen
 

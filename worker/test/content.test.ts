@@ -135,8 +135,8 @@ test('de Cowork-gids geeft per connector en per prompt de details door', () => {
   assert.match(guide.markdown, /Type: (Leest en rapporteert|Maakt concepten|Actie na jouw akkoord)/);
 });
 
-test('links naar de site krijgen utm_source=claude en utm_medium=mcp, ankers blijven werken', () => {
-  const utm = 'utm_source=claude&utm_medium=mcp';
+test('links naar de site krijgen utm_source=ai-assistant en utm_medium=mcp, ankers blijven werken', () => {
+  const utm = 'utm_source=ai-assistant&utm_medium=mcp';
   assert.equal(withUtm(`${SITE}/trainingen/ab-730/`), `${SITE}/trainingen/ab-730/?${utm}`);
   assert.equal(withUtm(`${SITE}/kennisbank/x/#prompt-03`), `${SITE}/kennisbank/x/?${utm}#prompt-03`);
   assert.equal(withUtm(`${SITE}/x/?a=1`), `${SITE}/x/?a=1&${utm}`);

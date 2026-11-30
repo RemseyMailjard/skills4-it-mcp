@@ -1,8 +1,8 @@
 {
   "name": "skills4-it-mcp",
   "private": true,
-  "version": "1.1.0",
-  "description": "Officiële MCP-server van Skills4-IT: doorzoek trainingen en de kennisbank van www.skills4-it.nl vanuit Claude.",
+  "version": "1.2.0",
+  "description": "Officiële MCP-server van Skills4-IT: doorzoek trainingen en de kennisbank van www.skills4-it.nl vanuit Claude en andere AI-assistenten.",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",

@@ -1,11 +1,11 @@
-# Skills4-IT voor Claude
+# Skills4-IT MCP-server
 
-Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.nl). Hiermee kan Claude de trainingen en de kennisbank van Skills4-IT doorzoeken en ernaar verwijzen: programma, leerdoelen, prijs, startdata en praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform.
+Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.nl). Hiermee kunnen Claude en andere AI-assistenten de trainingen en de kennisbank van Skills4-IT doorzoeken en ernaar verwijzen: programma, leerdoelen, prijs, startdata en praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform.
 
 - **MCP-endpoint:** `https://www.skills4-it.nl/mcp` (Streamable HTTP, geen login nodig, alleen-lezen)
-- **Inhoud:** Nederlands; Claude antwoordt in de taal van de gebruiker
-- **Documentatie:** https://www.skills4-it.nl/claude-connector/
-- **Privacy:** https://www.skills4-it.nl/privacy.html#claude-mcp
+- **Inhoud:** Nederlands; de assistent antwoordt in de taal van de gebruiker
+- **Documentatie:** https://www.skills4-it.nl/mcp-server/
+- **Privacy:** https://www.skills4-it.nl/privacy.html#mcp-server
 
 ## Gebruiken
 
@@ -23,6 +23,8 @@ Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.n
 ```
 claude mcp add --transport http skills4-it https://www.skills4-it.nl/mcp
 ```
+
+**Andere apps:** elke app die externe MCP-servers via HTTP ondersteunt, met dezelfde URL en zonder login. De documentatiepagina beschrijft alleen apps waarin de koppeling getest is. Test een nieuwe app eerst echt: de hosting van de website blokkeert sommige cloudservers (zie *Deployen*), en een geblokkeerde app krijgt een HTML-pagina in plaats van een MCP-antwoord.
 
 ## Tools
 
@@ -60,7 +62,7 @@ worker/                           Cloudflare Worker met de MCP-server
 
 ## Meten
 
-**Bezoeken via Claude.** Elke link naar `www.skills4-it.nl` in een antwoord van de server krijgt `utm_source=claude&utm_medium=mcp`. Ankers blijven werken, en een link die al een `utm_source` heeft, houdt die. In GA4 zie je deze bezoeken onder *Acquisitie → Verkeersacquisitie* als bron/medium `claude / mcp`.
+**Bezoeken via een AI-assistent.** Elke link naar `www.skills4-it.nl` in een antwoord van de server krijgt `utm_source=ai-assistant&utm_medium=mcp`. Ankers blijven werken, en een link die al een `utm_source` heeft, houdt die. In GA4 zie je deze bezoeken onder *Acquisitie → Verkeersacquisitie* als bron/medium `ai-assistant / mcp`. Tot versie 1.2.0 was de bron `claude`. De server werkt zonder sessie, dus welke app een link toonde, is per verzoek niet betrouwbaar te zien; welke apps verbinden, staat in de tellingen hieronder.
 
 **Gebruik per tool.** De Worker telt elke `tools/call` met alleen de naam van de tool, en elke `initialize` met de naam van de client (zoals `claude-ai`). De argumenten, dus wat iemand zoekt of vraagt, worden nooit opgeslagen of gelogd. De tellingen gaan naar Workers Analytics Engine (dataset `skills4_it_mcp`, gratis tot 100.000 datapunten per dag) en als logregel `{"event":"mcp",...}` naar Workers Logs.
 
