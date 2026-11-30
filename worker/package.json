@@ -5,13 +5,17 @@
   "description": "Officiële MCP-server van Skills4-IT: doorzoek trainingen en de kennisbank van www.skills4-it.nl vanuit Claude en andere AI-assistenten.",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit",
+    "dev": "npm run build:widgets && wrangler dev",
+    "deploy": "npm run build:widgets && wrangler deploy",
+    "deploy:preview": "npm run build:widgets && wrangler deploy --env preview",
+    "build:widgets": "node scripts/build-widgets.mjs",
+    "typecheck": "tsc --noEmit && tsc -p widgets",
     "test": "node --experimental-strip-types --test test/*.test.ts",
-    "sync": "node scripts/sync-content.mjs"
+    "sync": "node scripts/sync-content.mjs",
+    "widget:preview": "node --experimental-strip-types scripts/widget-preview/serve.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.1.0",
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.34.1",
     "zod": "^4.0.0"
@@ -19,6 +23,8 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261127.1",
     "typescript": "^5.6.0",
+    "vite": "8.1.7",
+    "vite-plugin-singlefile": "2.3.4",
     "wrangler": "^4.0.0"
   }
 }

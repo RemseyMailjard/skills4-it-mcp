@@ -67,7 +67,9 @@ jobs:
             node scripts/sync-content.mjs
           fi
       - run: npm test
-      - run: npx tsc --noEmit
+      # De widgets (MCP Apps) worden als HTML in de Worker meegebundeld; zonder build faalt de deploy.
+      - run: npm run build:widgets
+      - run: npm run typecheck
 
       - name: Inhoud gewijzigd?
         id: diff

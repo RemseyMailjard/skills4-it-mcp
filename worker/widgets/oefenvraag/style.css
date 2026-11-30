@@ -1,0 +1,166 @@
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--border-radius-full, 999px);
+  background: var(--color-background-secondary, var(--fb-bg-2));
+  font-size: var(--font-text-xs-size, 12px);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.stem p {
+  margin: 0 0 10px;
+}
+.stem ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+.stem code {
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 0.92em;
+}
+
+.prompt {
+  font-weight: var(--font-weight-semibold, 600);
+  margin: 12px 0 10px;
+}
+
+.options {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: var(--border-radius-md, 10px);
+  border: 1px solid var(--color-border-primary, var(--fb-border));
+  background: var(--color-background-primary, var(--fb-bg));
+}
+
+.option .letter {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--border-radius-full, 999px);
+  border: 1px solid var(--color-border-primary, var(--fb-border));
+  font-size: var(--font-text-sm-size, 13px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.option[aria-pressed='true'] {
+  border-color: var(--s4-accent);
+  box-shadow: inset 0 0 0 1px var(--s4-accent);
+}
+.option[aria-pressed='true'] .letter {
+  background: var(--s4-accent);
+  border-color: var(--s4-accent);
+  color: var(--s4-accent-text);
+}
+
+.option.is-correct {
+  border-color: var(--color-border-success, var(--fb-success));
+  background: var(--color-background-success, var(--fb-success-bg));
+}
+.option.is-wrong {
+  border-color: var(--color-border-danger, var(--fb-danger));
+  background: var(--color-background-danger, var(--fb-danger-bg));
+}
+.option.is-correct .letter {
+  background: var(--color-text-success, var(--fb-success));
+  border-color: transparent;
+  color: var(--color-background-primary, var(--fb-bg));
+}
+.option.is-wrong .letter {
+  background: var(--color-text-danger, var(--fb-danger));
+  border-color: transparent;
+  color: var(--color-background-primary, var(--fb-bg));
+}
+.option[disabled] {
+  cursor: default;
+}
+
+.explain {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-text-secondary, var(--fb-text-2));
+  font-size: var(--font-text-sm-size, 13px);
+}
+
+.verdict {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--border-radius-md, 10px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+.verdict.good {
+  background: var(--color-background-success, var(--fb-success-bg));
+  color: var(--color-text-success, var(--fb-success));
+}
+.verdict.bad {
+  background: var(--color-background-danger, var(--fb-danger-bg));
+  color: var(--color-text-danger, var(--fb-danger));
+}
+
+details {
+  margin: 0 0 12px;
+}
+summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.reading {
+  margin: 0 0 14px;
+  padding-left: 18px;
+}
+.reading li {
+  margin: 4px 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.score {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-secondary, var(--fb-border));
+}
+.score .chip {
+  margin: 4px 6px 0 0;
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: var(--border-radius-md, 10px);
+  background: var(--color-background-secondary, var(--fb-bg-2));
+  margin-bottom: 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

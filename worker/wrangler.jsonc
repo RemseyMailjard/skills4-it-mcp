@@ -13,5 +13,16 @@
   "preview_urls": false,
   // Telt per tool hoe vaak hij wordt aangeroepen en welke clients verbinden; nooit de vraag zelf.
   // Gratis tot 100.000 datapunten per dag. Zie src/metrics.ts en de README.
-  "analytics_engine_datasets": [{ "binding": "TOOL_CALLS", "dataset": "skills4_it_mcp" }]
+  "analytics_engine_datasets": [{ "binding": "TOOL_CALLS", "dataset": "skills4_it_mcp" }],
+  // Widgets (MCP Apps) worden gebouwd naar widgets/dist en als tekst meegebundeld (npm run build:widgets).
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "env": {
+    // Test-Worker voor widgets: skills4-it-mcp-preview.<account>.workers.dev/mcp. Voeg die in claude.ai toe als
+    // eigen connector om een widget te bekijken voordat hij live gaat. Telt niet mee in de statistieken.
+    "preview": {
+      "name": "skills4-it-mcp-preview",
+      "workers_dev": true,
+      "preview_urls": false
+    }
+  }
 }

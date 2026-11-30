@@ -3,13 +3,15 @@ import rawContent from './generated/content.json';
 import { record, TOOLS } from './metrics.ts';
 import { createServerFactory, INSTRUCTIONS, SERVER_INFO } from './server.ts';
 import type { Content } from './types.ts';
+// Gebouwd door npm run build:widgets (zie widgets/).
+import practiceWidget from '../widgets/dist/oefenvraag/index.html';
 
 type Env = { TOOL_CALLS?: AnalyticsEngineDataset };
 
 const content = rawContent as unknown as Content;
 // Openbaar adres: www.skills4-it.nl/mcp stuurt via mcp.php door naar deze Worker.
 const PUBLIC_URL = 'https://www.skills4-it.nl/mcp';
-const factory = createServerFactory(content);
+const factory = createServerFactory(content, { practice: practiceWidget });
 
 function metadata() {
   return {

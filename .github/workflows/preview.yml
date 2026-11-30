@@ -1,0 +1,40 @@
+# Deployt een branch naar de test-Worker skills4-it-mcp-preview (niet naar de live server), zodat je
+# widgets en andere wijzigingen in claude.ai kunt bekijken voordat ze naar main gaan. Voeg daarvoor in
+# claude.ai een eigen connector toe met https://skills4-it-mcp-preview.<account>.workers.dev/mcp.
+# Gebruikt dezelfde secrets als sync-deploy.yml.
+name: Preview deployen
+
+on:
+  push:
+    branches: ['mcp-apps', 'preview/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:widgets
+      - run: npm run typecheck
+      - name: Deploy naar de test-Worker
+        run: npx wrangler deploy --env preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

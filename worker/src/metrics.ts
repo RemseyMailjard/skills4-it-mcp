@@ -14,6 +14,7 @@ export const TOOLS = [
   'copilot_license_info',
   'get_exam',
   'practice_questions',
+  'check_answer',
   'get_exam_summary',
   'get_page',
 ];
