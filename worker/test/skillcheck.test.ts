@@ -1,4 +1,4 @@
-// Skill Check: een gebalanceerde set zonder antwoorden, het scoreprofiel en de widget-koppeling.
+// Skills Check: een gebalanceerde set zonder antwoorden, het scoreprofiel en de widget-koppeling.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
@@ -49,11 +49,11 @@ after(async () => {
 });
 
 async function start(exam: string, length?: 'short' | 'full') {
-  const res = await plain.callTool({ name: 'skill_check', arguments: { exam, ...(length ? { length } : {}) } });
+  const res = await plain.callTool({ name: 'skills_check', arguments: { exam, ...(length ? { length } : {}) } });
   return { res, view: res.structuredContent as SkillCheckView, text: (res.content as { text: string }[]).map((c) => c.text).join('\n') };
 }
 async function score(keys: string[], answers: (string | string[])[]) {
-  const res = await plain.callTool({ name: 'skill_check_score', arguments: { keys, answers } });
+  const res = await plain.callTool({ name: 'skills_check_score', arguments: { keys, answers } });
   return { res, view: res.structuredContent as ProfileView, text: (res.content as { text: string }[]).map((c) => c.text).join('\n') };
 }
 
@@ -80,7 +80,7 @@ test('verdeling: minimum per domein, rest naar gewicht, nooit meer dan er is', (
   assert.equal(checkSize(3, 8, 'full'), 8);
 });
 
-test('elke Skill Check-set dekt alle domeinen, zonder dubbele vragen', () => {
+test('elke Skills Check-set dekt alle domeinen, zonder dubbele vragen', () => {
   for (const bank of content.practiceExams) {
     for (const length of ['short', 'full'] as const) {
       const set = pickCheck(bank, length);
@@ -93,7 +93,7 @@ test('elke Skill Check-set dekt alle domeinen, zonder dubbele vragen', () => {
   }
 });
 
-test('skill_check: kort is standaard, volledig is langer, en het antwoord zit er nergens in', async () => {
+test('skills_check: kort is standaard, volledig is langer, en het antwoord zit er nergens in', async () => {
   const short = await start('az 900');
   assert.ok(!short.res.isError);
   assert.equal(short.view.kind, 'skillcheck');
@@ -105,20 +105,20 @@ test('skill_check: kort is standaard, volledig is langer, en het antwoord zit er
   assert.equal(full.view.questions.length, 20);
   const json = JSON.stringify(full.res);
   for (const field of ['"correct"', '"explain"', '"rationale"', '"reading"']) assert.ok(!json.includes(field), `bevat ${field}`);
-  assert.match(full.text, /skill_check_score/);
+  assert.match(full.text, /skills_check_score/);
 });
 
-test('skill_check: onbekend examen en examen zonder oefenexamen', async () => {
+test('skills_check: onbekend examen en examen zonder oefenexamen', async () => {
   assert.ok((await start('XX-123')).res.isError);
   const noBank = content.exams.find((e) => !content.practiceExams.some((p) => p.code === e.code));
   if (noBank) {
     const r = await start(noBank.code);
     assert.ok(r.res.isError);
-    assert.match(r.text, /no Skills4-IT Skill Check/);
+    assert.match(r.text, /no Skills4-IT Skills Check/);
   }
 });
 
-test('skill_check_score: alles goed is examenklaar met het examen als eerste stap', async () => {
+test('skills_check_score: alles goed is examenklaar met het examen als eerste stap', async () => {
   const { view: set } = await start('AZ-900');
   const keys = set.questions.map((q) => q.key);
   const { res, view } = await score(keys, keys.map(rightLetters));
@@ -131,7 +131,7 @@ test('skill_check_score: alles goed is examenklaar met het examen als eerste sta
   assert.equal(view.domains.reduce((s, d) => s + d.total, 0), keys.length);
 });
 
-test('skill_check_score: alles fout of overgeslagen is starter, met training, leesbronnen en de juiste letters', async () => {
+test('skills_check_score: alles fout of overgeslagen is starter, met training, leesbronnen en de juiste letters', async () => {
   const { view: set } = await start('AZ-900');
   const keys = set.questions.map((q) => q.key);
   const answers = keys.map((k, i) => (i % 2 ? '' : wrongLetter(k)));
@@ -147,7 +147,7 @@ test('skill_check_score: alles fout of overgeslagen is starter, met training, le
   assert.match(text, /utm_source=ai-assistant/);
 });
 
-test('skill_check_score: een domein half goed telt per domein, met sterkste en zwakste domein', async () => {
+test('skills_check_score: een domein half goed telt per domein, met sterkste en zwakste domein', async () => {
   const { view: set } = await start('AZ-900');
   const keys = set.questions.map((q) => q.key);
   const firstDomain = set.questions[0].domain;
@@ -159,7 +159,7 @@ test('skill_check_score: een domein half goed telt per domein, met sterkste en z
   assert.ok(view.weakest && view.weakest.label !== d.label);
 });
 
-test('skill_check_score: foute invoer geeft een duidelijke fout', async () => {
+test('skills_check_score: foute invoer geeft een duidelijke fout', async () => {
   const az = bankOf('AZ-900').questions.slice(0, 2).map((q) => q.key);
   const ab = bankOf('AB-900').questions[0].key;
   assert.match((await score(['bestaat-niet'], ['A'])).text, /No practice question/);
@@ -169,14 +169,14 @@ test('skill_check_score: foute invoer geeft een duidelijke fout', async () => {
   assert.match((await score([`${az[0]}~zz`], ['A'])).text, /option order/);
 });
 
-test('met widget: beide tools tonen de Skill Check-widget, zonder widget geen koppeling', async () => {
+test('met widget: beide tools tonen de Skills Check-widget, zonder widget geen koppeling', async () => {
   const listed = await withWidget.listTools();
-  for (const name of ['skill_check', 'skill_check_score']) {
+  for (const name of ['skills_check', 'skills_check_score']) {
     const t = listed.tools.find((x) => x.name === name)!;
     assert.equal((t._meta as { ui?: { resourceUri?: string } }).ui?.resourceUri, SKILL_CHECK_WIDGET_URI);
   }
   const res = await withWidget.readResource({ uri: SKILL_CHECK_WIDGET_URI });
   assert.match((res.contents[0] as { text: string }).text, /skill-check-widget/);
   const plainTools = await plain.listTools();
-  assert.ok(!plainTools.tools.find((x) => x.name === 'skill_check')!._meta);
+  assert.ok(!plainTools.tools.find((x) => x.name === 'skills_check')!._meta);
 });

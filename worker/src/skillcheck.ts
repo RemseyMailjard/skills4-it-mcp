@@ -1,7 +1,7 @@
-// Skill Check: een gebalanceerde set oefenvragen over alle examendomeinen, en daarna een scoreprofiel per
+// Skills Check: een gebalanceerde set oefenvragen over alle examendomeinen, en daarna een scoreprofiel per
 // domein met niveau, advies, leesbronnen en de volgende stap. Zelfde vragenbanken, verdeling en niveaus als
 // /skill-check/<examen>/ op de website (js/skill-check-model.js), maar in de chat korter te kiezen.
-// De server houdt niets bij: de set gaat als sleutels mee naar de widget of het model, en skill_check_score
+// De server houdt niets bij: de set gaat als sleutels mee naar de widget of het model, en skills_check_score
 // krijgt de sleutels en antwoorden terug. Het juiste antwoord zit nooit in de set.
 
 import { displayOrder, parseAnswer, questionView, splitKey, type QuestionView } from './practice.ts';
@@ -93,7 +93,7 @@ export function pickCheck(bank: PracticeExam, length: Length, random: () => numb
   return bank.domains.flatMap((d) => shuffled(byDomain.get(d.id) ?? [], random).slice(0, take[d.id] ?? 0));
 }
 
-// De Skill Check op de website staat naast het oefenexamen: /oefenexamens/az-900/ → /skill-check/az-900/.
+// De Skills Check op de website staat naast het oefenexamen: /oefenexamens/az-900/ → /skill-check/az-900/.
 export const fullCheckUrl = (bank: PracticeExam) => bank.url.replace('/oefenexamens/', '/skill-check/');
 
 // ---------- de set ----------
@@ -112,7 +112,7 @@ export type SkillCheckView = {
 };
 
 const NOTE =
-  'Skill Check: ask the questions one at a time, in this order, without saying whether an answer is right and without hints. Collect the option letters the user chooses (a skipped question counts as wrong). After the last question, call skill_check_score with all keys in this order (including the part after "~") and the answers in the same order. Only then discuss the result.';
+  'Skills Check: ask the questions one at a time, in this order, without saying whether an answer is right and without hints. Collect the option letters the user chooses (a skipped question counts as wrong). After the last question, call skills_check_score with all keys in this order (including the part after "~") and the answers in the same order. Only then discuss the result.';
 
 export function skillCheckView(bank: PracticeExam, questions: PracticeQuestion[], length: Length): SkillCheckView {
   return {
@@ -133,7 +133,7 @@ export function skillCheckView(bank: PracticeExam, questions: PracticeQuestion[]
 
 export function skillCheckText(view: SkillCheckView): string {
   const out = [
-    `# Skill Check ${view.exam}: ${view.questions.length} questions (${view.length === 'short' ? 'short check' : 'full check'}, about ${view.minutes} minutes)`,
+    `# Skills Check ${view.exam}: ${view.questions.length} questions (${view.length === 'short' ? 'short check' : 'full check'}, about ${view.minutes} minutes)`,
     `Questions per domain: ${view.domains.map((d) => `${d.id} ${d.label} (${d.weight}): ${d.count}`).join('; ')}`,
     'Own questions by Skills4-IT, not real exam questions. The result is an indication, not a prediction of the official exam score.',
     `Instructions: ${view.note}`,
@@ -233,7 +233,7 @@ export function nextSteps(level: Level, domains: DomainProfile[], links: { examU
 
 const STEP_TEXT: Record<Step['target'], string> = {
   examen: 'Je beheerst alle domeinen goed genoeg om het examen in te plannen.',
-  oefenexamen: 'Je bent goed op weg. Oefen gericht op je zwakste domein, met uitleg bij elk antwoord, en doe daarna de Skill Check opnieuw.',
+  oefenexamen: 'Je bent goed op weg. Oefen gericht op je zwakste domein, met uitleg bij elk antwoord, en doe daarna de Skills Check opnieuw.',
   training: 'Leg eerst een stevige basis. In de training behandel je alle domeinen met een Microsoft Certified Trainer.',
 };
 
@@ -305,13 +305,13 @@ export function profile(
     review,
     practiceUrl: bank.url,
     fullCheckUrl: fullCheckUrl(bank),
-    disclaimer: 'De Skill Check is een indicatie, geen voorspelling van je officiële examenscore. Eigen vragen van Skills4-IT, geen echte examenvragen.',
+    disclaimer: 'De Skills Check is een indicatie, geen voorspelling van je officiële examenscore. Eigen vragen van Skills4-IT, geen echte examenvragen.',
   };
 }
 
 export function profileText(p: ProfileView): string {
   const out = [
-    `# Skill Check ${p.exam}: ${p.pct}% (${p.correct} of ${p.total} correct) · level: ${p.level.label}`,
+    `# Skills Check ${p.exam}: ${p.pct}% (${p.correct} of ${p.total} correct) · level: ${p.level.label}`,
     p.answered < p.total ? `${p.total - p.answered} question(s) not answered, counted as wrong.` : '',
     `Levels (Skills4-IT, not the Microsoft passing score): Starter below 50%, Op weg 50-74%, Examenklaar 75% or more.`,
     '',
@@ -324,7 +324,7 @@ export function profileText(p: ProfileView): string {
     p.weakest ? `Weakest: ${p.weakest.label}.` : '',
     '',
     p.steps.length ? `Next step: ${p.stepText} ${p.steps.map((s) => `${s.label}: ${s.url}`).join(' · ')}` : '',
-    `Full Skill Check on the website: ${p.fullCheckUrl}`,
+    `Full Skills Check on the website: ${p.fullCheckUrl}`,
   ];
   if (p.review.length) {
     out.push('', 'Answered wrong:');
@@ -338,7 +338,7 @@ export function profileText(p: ProfileView): string {
   return out.filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
 }
 
-// ---------- invoer van skill_check_score ----------
+// ---------- invoer van skills_check_score ----------
 
 export type ScoreInput = { keys: string[]; answers: (string | string[])[] };
 
@@ -350,7 +350,7 @@ export function readScoreInput(
   input: ScoreInput,
   lookup: (base: string) => { bank: PracticeExam; q: PracticeQuestion } | undefined,
 ): { bank: PracticeExam; items: ScoredItem[] } | { error: string } {
-  if (!input.keys.length) return { error: 'No questions. Pass the keys from skill_check.' };
+  if (!input.keys.length) return { error: 'No questions. Pass the keys from skills_check.' };
   if (input.answers.length !== input.keys.length) {
     return { error: `${input.keys.length} keys but ${input.answers.length} answers. Pass one answer per key, in the same order (use "" for a skipped question).` };
   }
@@ -360,11 +360,11 @@ export function readScoreInput(
   for (const [i, key] of input.keys.entries()) {
     const { base, order } = splitKey(key);
     const found = lookup(base);
-    if (!found) return { error: `No practice question with key "${key}". Use the keys exactly as skill_check returned them.` };
+    if (!found) return { error: `No practice question with key "${key}". Use the keys exactly as skills_check returned them.` };
     if (bank && found.bank !== bank) return { error: `Key "${key}" belongs to ${found.bank.code}, the other keys to ${bank.code}. Score one exam at a time.` };
     if (seen.has(base)) return { error: `Question ${found.q.key} appears twice.` };
     const shown = displayOrder(found.q, order);
-    if (!shown) return { error: `The option order in key "${key}" does not match question ${found.q.key}. Use the key exactly as skill_check returned it.` };
+    if (!shown) return { error: `The option order in key "${key}" does not match question ${found.q.key}. Use the key exactly as skills_check returned it.` };
     bank = found.bank;
     seen.add(base);
     const answer = input.answers[i];

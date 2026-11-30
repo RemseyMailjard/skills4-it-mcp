@@ -21,7 +21,7 @@ function metadata() {
     icon: ICON_URL,
     version: SERVER_INFO.version,
     description:
-      'Official Skills4-IT MCP server. Search and cite Skills4-IT trainings (programme, price, dates), the Skills4-IT knowledge base (kennisbank) about Microsoft 365, Copilot, AI, Azure and Power Platform, ready-to-use Microsoft 365 Copilot prompts with the licence each one needs, and Microsoft and GitHub exam information with free practice questions and a Skill Check that ends with a score profile per exam domain. Content is in Dutch.',
+      'Official Skills4-IT MCP server. Search and cite Skills4-IT trainings (programme, price, dates), the Skills4-IT knowledge base (kennisbank) about Microsoft 365, Copilot, AI, Azure and Power Platform, ready-to-use Microsoft 365 Copilot prompts with the licence each one needs, and Microsoft and GitHub exam information with free practice questions and a Skills Check that ends with a score profile per exam domain. Content is in Dutch.',
     instructions: INSTRUCTIONS,
     website: content.siteUrl,
     documentation: `${content.siteUrl}/mcp-server/`,

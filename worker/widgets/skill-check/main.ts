@@ -1,5 +1,5 @@
-// Skill Check-widget (MCP Apps). Toont een set vragen van skill_check zonder tussentijdse feedback, laat
-// skill_check_score het resultaat berekenen en toont het scoreprofiel: totaal en niveau, score per domein,
+// Skills Check-widget (MCP Apps). Toont een set vragen van skills_check zonder tussentijdse feedback, laat
+// skills_check_score het resultaat berekenen en toont het scoreprofiel: totaal en niveau, score per domein,
 // advies met leesbronnen, de volgende stap en de fout beantwoorde vragen. De antwoorden blijven in de widget
 // tot het scoren; de server bewaart niets.
 
@@ -124,7 +124,7 @@ async function score() {
   render();
   try {
     const r = (await app.callServerTool({
-      name: 'skill_check_score',
+      name: 'skills_check_score',
       arguments: { keys: state.check.questions.map((q) => q.key), answers: state.answers.map((a) => a.join(',')) },
     })) as Result;
     state.busy = false;
@@ -150,7 +150,7 @@ async function tellModel(p: ProfileView) {
         {
           type: 'text',
           text:
-            `Skill Check ${p.exam} completed in the Skills4-IT widget: ${p.pct}% (${p.correct}/${p.total}), level ${p.level.label}. ` +
+            `Skills Check ${p.exam} completed in the Skills4-IT widget: ${p.pct}% (${p.correct}/${p.total}), level ${p.level.label}. ` +
             `Per domain: ${p.domains.map((d) => `${d.label} ${d.pct}% (${d.correct}/${d.total})`).join('; ')}. ` +
             (p.weakest ? `Weakest: ${p.weakest.label}. ` : '') +
             (p.steps[0] ? `Suggested next step: ${p.steps[0].label} ${p.steps[0].url}.` : ''),
@@ -169,10 +169,10 @@ async function again() {
   state.busy = true;
   render();
   try {
-    const r = (await app.callServerTool({ name: 'skill_check', arguments: { exam, length: c?.length ?? 'short' } })) as Result;
+    const r = (await app.callServerTool({ name: 'skills_check', arguments: { exam, length: c?.length ?? 'short' } })) as Result;
     state.busy = false;
     if (r.isError || !isCheck(r.structuredContent)) {
-      state.notice = textOf(r) || 'Een nieuwe Skill Check ophalen lukte niet.';
+      state.notice = textOf(r) || 'Een nieuwe Skills Check ophalen lukte niet.';
       render();
       return;
     }
@@ -180,7 +180,7 @@ async function again() {
     focus('intro-title');
   } catch {
     state.busy = false;
-    state.notice = 'Een nieuwe Skill Check ophalen lukte niet. Vraag er in de chat om.';
+    state.notice = 'Een nieuwe Skills Check ophalen lukte niet. Vraag er in de chat om.';
     render();
   }
 }
@@ -192,7 +192,7 @@ async function discuss() {
   try {
     await app.sendMessage({
       role: 'user',
-      content: [{ type: 'text', text: `Ik scoorde ${p.pct}% op de Skill Check ${p.exam} (niveau ${p.level.label}).${weak} Wat moet ik nu het beste doen?` }],
+      content: [{ type: 'text', text: `Ik scoorde ${p.pct}% op de Skills Check ${p.exam} (niveau ${p.level.label}).${weak} Wat moet ik nu het beste doen?` }],
     });
   } catch {
     state.notice = 'Stel je vraag over je profiel in de chat.';
@@ -217,7 +217,7 @@ const linkBtn = (url: string, label: string, cls = 'link') => `<button class="${
 
 function renderIntro(c: SkillCheckView) {
   return `<div class="intro">
-    <div class="meta small"><span class="chip">${esc(c.exam)}</span><span class="muted">Skill Check van Skills4-IT</span></div>
+    <div class="meta small"><span class="chip">${esc(c.exam)}</span><span class="muted">Skills Check van Skills4-IT</span></div>
     <h2 id="intro-title" tabindex="-1">Hoe examenklaar ben je voor ${esc(c.exam)}?</h2>
     <ul class="facts small" role="list">
       <li class="chip">${c.questions.length} vragen</li>
@@ -231,7 +231,7 @@ function renderIntro(c: SkillCheckView) {
     </ul>
     <p class="small muted">De vragen zijn Engels, net als het examen. Eigen vragen van Skills4-IT, geen echte examenvragen.</p>
     ${notice()}
-    <div class="actions"><button class="btn primary" id="start">Start de Skill Check</button></div>
+    <div class="actions"><button class="btn primary" id="start">Start de Skills Check</button></div>
   </div>`;
 }
 
@@ -309,7 +309,7 @@ function renderProfile(p: ProfileView) {
   return `<div class="hero ${lvl}">
       <div class="ring" style="--pct:${p.pct}" role="img" aria-label="Score ${p.pct} procent"><span class="ring__value">${p.pct}%</span></div>
       <div class="hero__text">
-        <div class="meta small"><span class="chip">${esc(p.exam)}</span><span class="muted">Skill Check-profiel</span></div>
+        <div class="meta small"><span class="chip">${esc(p.exam)}</span><span class="muted">Skills Check-profiel</span></div>
         <h2 id="profile-title" tabindex="-1">Niveau: ${esc(p.level.label)}</h2>
         <span class="badge">${p.correct} van ${p.total} goed</span>
         <p class="small">${esc(p.levelText)}</p>
@@ -324,9 +324,9 @@ function renderProfile(p: ProfileView) {
     ${notice()}
     <div class="actions">
       <button class="btn" id="discuss">Bespreek mijn profiel</button>
-      <button class="btn" id="again" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Laden…' : 'Nieuwe Skill Check'}</button>
+      <button class="btn" id="again" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Laden…' : 'Nieuwe Skills Check'}</button>
     </div>
-    <p class="small muted">${esc(p.disclaimer)} ${linkBtn(p.fullCheckUrl, 'Volledige Skill Check op de website')}</p>`;
+    <p class="small muted">${esc(p.disclaimer)} ${linkBtn(p.fullCheckUrl, 'Volledige Skills Check op de website')}</p>`;
 }
 
 function render() {
@@ -363,7 +363,7 @@ app.ontoolresult = (r) => {
   if (isCheck(sc)) loadCheck(sc);
   else if (isProfile(sc)) loadProfile(sc);
   else {
-    state.notice = textOf(r as Result) || 'Er is geen Skill Check gevonden.';
+    state.notice = textOf(r as Result) || 'Er is geen Skills Check gevonden.';
     state.screen = 'error';
     render();
   }

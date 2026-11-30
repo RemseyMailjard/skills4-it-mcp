@@ -42,7 +42,7 @@ export const SERVER_INFO = {
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
 For Microsoft 365 Copilot work, search_prompts and get_prompt give ready-to-use Copilot prompts from the Skills4-IT prompt library, filtered by app, role and task, and copilot_license_info explains which Copilot licence a task needs. Keep the fill-in fields in square brackets and tell the user to replace them. Always mention the licence a prompt needs and the date the licence information was checked.
-For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives free practice questions to quiz the user without the answers, check_answer checks the user's answer and gives the explanation, skill_check runs a balanced test over all exam domains and skill_check_score turns the answers into a score profile with a level and advice per domain, and get_exam_summary gives the Skills4-IT summary of all exam topics where one exists.
+For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives free practice questions to quiz the user without the answers, check_answer checks the user's answer and gives the explanation, skills_check runs a balanced test over all exam domains and skills_check_score turns the answers into a score profile with a level and advice per domain, and get_exam_summary gives the Skills4-IT summary of all exam topics where one exists.
 For dates, upcoming_trainings lists the start dates in a period ("welke trainingen starten in januari?").
 Pick the one tool that fits the question best; each tool description says when to use it and when not to. Put periods, delivery mode, level and other filters in the parameters, not in the query text.
 All content is in Dutch, except the practice questions, which are in English like the exams. Answer in the user's language and translate when needed.
@@ -151,7 +151,7 @@ export function createServerFactory(content: Content, widgets: Widgets = {}) {
   const practiceUi = widgets.practice
     ? { _meta: { ui: { resourceUri: PRACTICE_WIDGET_URI }, [RESOURCE_URI_META_KEY]: PRACTICE_WIDGET_URI } }
     : {};
-  // Koppelt de Skill Check-tools aan hun widget: eerst de set, daarna het scoreprofiel.
+  // Koppelt de Skills Check-tools aan hun widget: eerst de set, daarna het scoreprofiel.
   const skillCheckUi = widgets.skillCheck
     ? { _meta: { ui: { resourceUri: SKILL_CHECK_WIDGET_URI }, [RESOURCE_URI_META_KEY]: SKILL_CHECK_WIDGET_URI } }
     : {};
@@ -672,18 +672,18 @@ Do not use this before the user has answered, and do not guess an answer for the
     );
 
     server.registerTool(
-      'skill_check',
+      'skills_check',
       {
-        title: 'Start a Skills4-IT Skill Check',
+        title: 'Start a Skills4-IT Skills Check',
         description: `Use this when the user wants to measure how ready they are for a Microsoft or GitHub certification exam: a balanced test over all exam domains that ends with a score profile per domain, a level and advice.
 Examples:
-- "Doe een Skill Check AZ-900"
+- "Doe een Skills Check AZ-900"
 - "Hoe examenklaar ben ik voor AB-730? Test me"
 - "Test my PL-300 knowledge and show my strengths and weaknesses"
 
-length "short" (default) gives about 10 questions (at least 2 per domain), "full" about 20 (at least 4 per domain), like the Skill Check on the website. Ask the user which they prefer if they did not say; use short when in doubt.
-Ask the questions one at a time without feedback in between: this is a test, not practice. After the last question call skill_check_score with all keys and answers; it returns the score profile. In apps that show interactive views, the whole check runs in a card and the card calls skill_check_score itself; then do not repeat the questions.
-Do not use this for practising with feedback after every question (practice_questions) or to explain what an exam covers (get_exam). Skill Checks exist for: ${content.practiceExams.map((p) => p.code).join(', ')}.`,
+length "short" (default) gives about 10 questions (at least 2 per domain), "full" about 20 (at least 4 per domain), like the Skills Check on the website. Ask the user which they prefer if they did not say; use short when in doubt.
+Ask the questions one at a time without feedback in between: this is a test, not practice. After the last question call skills_check_score with all keys and answers; it returns the score profile. In apps that show interactive views, the whole check runs in a card and the card calls skills_check_score itself; then do not repeat the questions.
+Do not use this for practising with feedback after every question (practice_questions) or to explain what an exam covers (get_exam). Skills Checks exist for: ${content.practiceExams.map((p) => p.code).join(', ')}.`,
         inputSchema: z.object({
           exam: z.string().describe('Exam code, e.g. "AZ-900", "AB-730"'),
           length: z.enum(['short', 'full']).optional().describe('"short" (about 10 questions, default) or "full" (about 20, like the website)'),
@@ -697,7 +697,7 @@ Do not use this for practising with feedback after every question (practice_ques
         const bank = e && practiceByCode.get(e.code);
         if (!e) return unknownExam(exam);
         if (!bank) {
-          return notFound(`There is no Skills4-IT Skill Check for ${e.code} yet. Skill Checks exist for: ${content.practiceExams.map((p) => p.code).join(', ')}.`);
+          return notFound(`There is no Skills4-IT Skills Check for ${e.code} yet. Skills Checks exist for: ${content.practiceExams.map((p) => p.code).join(', ')}.`);
         }
         const view = skillCheckView(bank, pickCheck(bank, length ?? 'short'), length ?? 'short');
         return { ...text(skillCheckText(view)), structuredContent: view };
@@ -705,14 +705,14 @@ Do not use this for practising with feedback after every question (practice_ques
     );
 
     server.registerTool(
-      'skill_check_score',
+      'skills_check_score',
       {
-        title: 'Score a Skills4-IT Skill Check',
-        description: `Use this after the user has answered all questions of a Skill Check from skill_check, to get their score profile: total score and level (Starter, Op weg, Examenklaar), score and advice per exam domain, strongest and weakest domain, what to read, the questions answered wrong with the correct answer, and the next step (practice exam, training or exam).
-Pass all keys exactly as skill_check returned them (including the part after "~"), in the same order, and per key the option letter(s) the user chose ("B" or "A, C"; "" for a skipped question, which counts as wrong).
+        title: 'Score a Skills4-IT Skills Check',
+        description: `Use this after the user has answered all questions of a Skills Check from skills_check, to get their score profile: total score and level (Starter, Op weg, Examenklaar), score and advice per exam domain, strongest and weakest domain, what to read, the questions answered wrong with the correct answer, and the next step (practice exam, training or exam).
+Pass all keys exactly as skills_check returned them (including the part after "~"), in the same order, and per key the option letter(s) the user chose ("B" or "A, C"; "" for a skipped question, which counts as wrong).
 Do not use this before the user has answered, do not answer for the user, and not for a single practice question (check_answer).`,
         inputSchema: z.object({
-          keys: z.array(z.string()).min(1).max(40).describe('Question keys from skill_check, in order, e.g. ["az900-12~cadb", ...]'),
+          keys: z.array(z.string()).min(1).max(40).describe('Question keys from skills_check, in order, e.g. ["az900-12~cadb", ...]'),
           answers: z
             .array(z.union([z.string(), z.array(z.string())]))
             .max(40)
@@ -735,9 +735,9 @@ Do not use this before the user has answered, do not answer for the user, and no
       const html = widgets.skillCheck;
       registerAppResource(
         server,
-        'Skill Check',
+        'Skills Check',
         SKILL_CHECK_WIDGET_URI,
-        { description: 'Interactive Skill Check: answer a balanced set of exam questions and see a score profile per domain.' },
+        { description: 'Interactive Skills Check: answer a balanced set of exam questions and see a score profile per domain.' },
         async () => ({ contents: [{ uri: SKILL_CHECK_WIDGET_URI, mimeType: RESOURCE_MIME_TYPE, text: html }] }),
       );
     }
