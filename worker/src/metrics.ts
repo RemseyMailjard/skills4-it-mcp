@@ -2,7 +2,16 @@
 // komen alleen de methode, de toolnaam (uit een vaste lijst) en de naam van de client; nooit de
 // argumenten, dus nooit wat iemand zoekt of vraagt.
 
-export const TOOLS = ['search_trainings', 'get_training', 'search_knowledge_base', 'get_article', 'list_categories'];
+export const TOOLS = [
+  'search_trainings',
+  'get_training',
+  'search_knowledge_base',
+  'get_article',
+  'list_categories',
+  'search_prompts',
+  'get_prompt',
+  'copilot_license_info',
+];
 
 export type Metric = { kind: 'tool' | 'initialize'; name: string };
 

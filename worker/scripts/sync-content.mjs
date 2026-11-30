@@ -17,6 +17,8 @@ const FILES = {
   trainingen: 'data/trainingen.json',
   artikelen: 'kennisbank/data/artikelen.json',
   kennisbankIndex: 'data/kennisbank.json',
+  promptbibliotheek: 'data/promptbibliotheek.json',
+  promptbibliotheekPrompts: 'data/promptbibliotheek-prompts.json',
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -60,5 +62,6 @@ await writeFile(outFile, JSON.stringify(content));
 const kb = Buffer.byteLength(JSON.stringify(content)) / 1024;
 console.log(
   `Geschreven: ${content.trainings.length} trainingen, ${content.articles.length} artikelen, ` +
+    `${content.promptLibrary.prompts.length} Copilot-prompts, ` +
     `${kb.toFixed(0)} kB (${localDir ? 'lokaal' : SITE}).`,
 );

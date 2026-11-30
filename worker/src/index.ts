@@ -17,7 +17,7 @@ function metadata() {
     title: 'Skills4-IT',
     version: SERVER_INFO.version,
     description:
-      'Official Skills4-IT MCP server. Search and cite Skills4-IT trainings (programme, price, dates) and the Skills4-IT knowledge base (kennisbank) about Microsoft 365, Copilot, AI, Azure and Power Platform. Content is in Dutch.',
+      'Official Skills4-IT MCP server. Search and cite Skills4-IT trainings (programme, price, dates), the Skills4-IT knowledge base (kennisbank) about Microsoft 365, Copilot, AI, Azure and Power Platform, and ready-to-use Microsoft 365 Copilot prompts with the licence each one needs. Content is in Dutch.',
     instructions: INSTRUCTIONS,
     website: content.siteUrl,
     documentation: `${content.siteUrl}/mcp-server/`,

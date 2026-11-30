@@ -6,7 +6,7 @@ Volledige documentatie met alle stappen: https://www.skills4-it.nl/mcp-server/
 
 ## Wat de plugin bevat
 
-- **MCP-server** `skills4-it` op `https://www.skills4-it.nl/mcp` (Streamable HTTP, geen login, alleen-lezen), met de tools `search_trainings`, `get_training`, `search_knowledge_base`, `get_article` en `list_categories`.
+- **MCP-server** `skills4-it` op `https://www.skills4-it.nl/mcp` (Streamable HTTP, geen login, alleen-lezen), met de tools `search_trainings`, `get_training`, `search_knowledge_base`, `get_article`, `list_categories`, `search_prompts`, `get_prompt` en `copilot_license_info`.
 - **Skill** `skills4-it-advies`: zegt Claude hoe hij een trainingsadvies geeft. Eerst zoeken, dan één concreet advies met de bron erbij, en nooit een training, prijs of datum verzinnen.
 
 ## Installeren
@@ -25,6 +25,7 @@ De plugin voert geen code uit op je computer en verandert geen instellingen. Cla
 - "Ik wil het AB-730-examen halen. Welke training van Skills4-IT past daarbij en wanneer start de volgende?"
 - "Hoe koppel ik HubSpot aan Copilot Cowork? Gebruik de kennisbank van Skills4-IT."
 - "Vergelijk de Power BI-trainingen van Skills4-IT op niveau, duur en prijs."
+- "Geef me een Copilot-prompt van Skills4-IT om notulen uit Teams te halen, en zeg welke licentie ik nodig heb."
 
 ## Support
 

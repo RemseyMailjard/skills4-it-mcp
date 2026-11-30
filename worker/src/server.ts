@@ -2,12 +2,13 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { tagLinks } from './links.ts';
 import { index, normalize, search } from './search.ts';
-import type { Article, Content, Training } from './types.ts';
+import type { Article, Content, CopilotPrompt, Option, Training } from './types.ts';
 
-export const SERVER_INFO = { name: 'skills4-it', version: '1.2.1' };
+export const SERVER_INFO = { name: 'skills4-it', version: '1.3.0' };
 
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
+For Microsoft 365 Copilot work, search_prompts and get_prompt give ready-to-use Copilot prompts from the Skills4-IT prompt library, filtered by app, role and task, and copilot_license_info explains which Copilot licence a task needs. Keep the fill-in fields in square brackets and tell the user to replace them. Always mention the licence a prompt needs and the date the licence information was checked.
 All content is in Dutch. Answer in the user's language and translate when needed.
 Always cite the Skills4-IT page URL returned by a tool when you use its content. Prices are per participant and excluding VAT unless stated otherwise. Dates and prices can change: point people to the training page to book or to check availability. Do not invent trainings, dates or prices that the tools did not return.`;
 
@@ -70,6 +71,22 @@ export function createServerFactory(content: Content) {
 
   const trainingBySlug = new Map(content.trainings.map((t) => [t.slug, t]));
   const articleBySlug = new Map(content.articles.map((a) => [a.slug, a]));
+
+  // Copilot-promptbibliotheek. De vaste lijsten (app, rol, taak, licentie, niveau) worden enums in het
+  // invoerschema, zodat de assistent geen filter kan verzinnen.
+  const lib = content.promptLibrary;
+  const label = (list: Option[], id: string) => list.find((o) => o.id === id)?.label ?? id;
+  const labels = (list: Option[], ids: string[]) =>
+    ids.map((id) => (id === 'algemeen' ? 'Algemeen' : label(list, id))).join(', ');
+  const licenseOf = (id: string) => lib.licenses.find((l) => l.id === id);
+  const promptIndex = index(lib.prompts, (p) => [
+    { text: p.title, weight: 6 },
+    { text: `${label(lib.apps, p.app)} ${labels(lib.tasks, p.tasks)} ${labels(lib.roles, p.roles)} ${labels(lib.sectors, p.sectors)}`, weight: 3 },
+    { text: `${p.prompt} ${p.why}`, weight: 1 },
+  ]);
+  const promptById = new Map(lib.prompts.map((p) => [p.id, p]));
+  const ids = (list: Option[]) => list.map((o) => o.id) as [string, ...string[]];
+  const licenseDate = `Licence information checked on Microsoft Learn on ${lib.checkedDate}.`;
 
   return function createServer() {
     const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
@@ -210,6 +227,104 @@ export function createServerFactory(content: Content) {
       },
     );
 
+    server.registerTool(
+      'search_prompts',
+      {
+        title: 'Search Skills4-IT Copilot prompts',
+        description:
+          'Search the Skills4-IT Copilot prompt library (Dutch): ready-to-use prompts for Microsoft 365 Copilot in Outlook, Teams, Word, Excel, PowerPoint, Copilot Chat, agents and Power Platform. Filter by app, role, task, licence and level; prompts for everyone (role "algemeen") are included with every role. Returns title, id, app, licence, level and URL. Use get_prompt with the id for the full prompt. Leave query empty to list prompts that match the filters.',
+        inputSchema: z.object({
+          query: z.string().default('').describe('What the user wants to do, e.g. "notulen teams", "mail beantwoorden", "draaitabel"'),
+          app: z.enum(ids(lib.apps)).optional().describe(`App: ${lib.apps.map((o) => `${o.id} (${o.label})`).join(', ')}`),
+          role: z.enum(ids(lib.roles)).optional().describe(`Role: ${lib.roles.map((o) => `${o.id} (${o.label})`).join(', ')}`),
+          task: z.enum(ids(lib.tasks)).optional().describe(`Task: ${lib.tasks.map((o) => `${o.id} (${o.label})`).join(', ')}`),
+          license: z
+            .enum(ids(lib.licenses))
+            .optional()
+            .describe(`Licence the prompt needs: ${lib.licenses.map((l) => `${l.id} (${l.label})`).join(', ')}. See copilot_license_info.`),
+          level: z.enum(ids(lib.levels)).optional().describe(`Level: ${lib.levels.map((o) => o.id).join(', ')}`),
+          limit: z.number().int().min(1).max(25).optional().describe('Max results (default 8)'),
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ query, app, role, task, license, level, limit }) => {
+        const fits = (p: CopilotPrompt) =>
+          (!app || p.app === app) &&
+          (!role || p.roles.includes(role) || p.roles.includes('algemeen')) &&
+          (!task || p.tasks.includes(task)) &&
+          (!license || p.license === license) &&
+          (!level || p.level === level);
+        // Met een rol eerst de prompts die echt voor die rol zijn, daarna die voor iedereen (in zoekvolgorde).
+        const all = search(promptIndex, query, lib.prompts.length, fits);
+        const ranked = role ? [...all.filter((h) => h.item.roles.includes(role)), ...all.filter((h) => !h.item.roles.includes(role))] : all;
+        const hits = ranked.slice(0, limit ?? 8);
+        if (!hits.length) {
+          return text(`No Copilot prompts found${query ? ` for "${query}"` : ''} with these filters. Try fewer filters or broader terms. The full library: ${lib.url}`);
+        }
+        return text(
+          `${hits.length} Copilot prompt(s)${query ? ` for "${query}"` : ''}:\n\n` +
+            hits.map(({ item }) => promptSummary(item)).join('\n\n') +
+            `\n\n${licenseDate}`,
+        );
+      },
+    );
+
+    server.registerTool(
+      'get_prompt',
+      {
+        title: 'Get a Skills4-IT Copilot prompt',
+        description:
+          'Get one prompt from the Skills4-IT Copilot prompt library: the prompt text with fill-in fields in square brackets, why it works, follow-up prompts, how to check the result, what data not to enter, and the Copilot licence it needs. Use the id from search_prompts.',
+        inputSchema: z.object({
+          id: z.string().describe('Prompt id from search_prompts'),
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ id }) => {
+        const p = promptById.get(id.trim().replace(/^.*prompt\//, ''));
+        if (!p) {
+          const hits = search(promptIndex, id.replace(/-/g, ' '), 5);
+          return notFound(
+            `No Copilot prompt with id "${id}".` +
+              (hits.length ? ` Did you mean:\n${hits.map((h) => `- ${h.item.title} (id: ${h.item.id})`).join('\n')}` : ''),
+          );
+        }
+        return text(promptDetail(p));
+      },
+    );
+
+    server.registerTool(
+      'copilot_license_info',
+      {
+        title: 'Explain Microsoft 365 Copilot licences',
+        description:
+          'Explain what each kind of Microsoft 365 Copilot access can do, as used in the Skills4-IT prompt library: Copilot Chat (free with a work account), Copilot in the apps, the Microsoft 365 Copilot licence, building agents, and Power Platform. Returns the explanation, the Microsoft Learn sources and the date it was checked. Omit "license" to get all of them.',
+        inputSchema: z.object({
+          license: z
+            .enum(ids(lib.licenses))
+            .optional()
+            .describe(`One licence: ${lib.licenses.map((l) => `${l.id} (${l.label})`).join(', ')}`),
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ license }) => {
+        const list = license ? lib.licenses.filter((l) => l.id === license) : lib.licenses;
+        const count = (id: string) => lib.prompts.filter((p) => p.license === id).length;
+        return text(
+          [
+            '# Microsoft 365 Copilot: what you can do with which access',
+            '',
+            ...list.flatMap((l) => [`## ${l.label} (id: ${l.id})`, l.text, `Prompts in the library for this: ${count(l.id)} (search_prompts with license="${l.id}").`, '']),
+            '## Sources',
+            ...lib.licenseSources.map((s) => `- ${s.label}: ${s.href}`),
+            '',
+            `${licenseDate} Microsoft changes licences and features regularly; check the sources for the current situation in your organisation.`,
+            `Prompt library: ${lib.url}`,
+          ].join('\n'),
+        );
+      },
+    );
+
     return server;
   };
 
@@ -277,6 +392,50 @@ export function createServerFactory(content: Content) {
     const related = t.relatedArticles.map((s) => articleBySlug.get(s)).filter((a): a is Article => !!a);
     if (related.length) out.push('', '## Related knowledge base articles', ...related.map((a) => `- ${a.title} (slug: ${a.slug}): ${a.url}`));
     out.push('', `Book or ask a question via ${t.url}`);
+    return out.join('\n');
+  }
+
+  function promptSummary(p: CopilotPrompt): string {
+    return [
+      `### ${p.title}`,
+      `id: ${p.id} · App: ${label(lib.apps, p.app)} · Licence: ${licenseOf(p.license)?.label ?? p.license} · Level: ${label(lib.levels, p.level)}`,
+      `Tasks: ${labels(lib.tasks, p.tasks)} · Roles: ${labels(lib.roles, p.roles)}`,
+      `URL: ${p.url}`,
+    ].join('\n');
+  }
+
+  function promptDetail(p: CopilotPrompt): string {
+    const lic = licenseOf(p.license);
+    const out = [
+      `# ${p.title}`,
+      `URL: ${p.url}`,
+      '',
+      `- **App:** ${label(lib.apps, p.app)}`,
+      `- **Licence:** ${lic?.label ?? p.license}${lic ? ` – ${lic.text}` : ''}`,
+      `- **Level:** ${label(lib.levels, p.level)}`,
+      `- **Tasks:** ${labels(lib.tasks, p.tasks)}`,
+      `- **Roles:** ${labels(lib.roles, p.roles)}`,
+      `- **Sectors:** ${labels(lib.sectors, p.sectors)}`,
+      '',
+      '## Prompt',
+      'Fill-in fields are in square brackets: replace them with your own details.',
+      '',
+      '```text',
+      p.prompt,
+      '```',
+      '',
+      '## Why it works',
+      p.why,
+      '',
+      '## Follow-up prompts',
+      ...p.followUps.map((f) => `- ${f}`),
+      '',
+      '## Check the result',
+      p.check,
+    ];
+    if (p.data) out.push('', '## Data: what (not) to enter', p.data);
+    if (p.note) out.push('', '## Note on licence and use', p.note);
+    out.push('', licenseDate);
     return out.join('\n');
   }
 

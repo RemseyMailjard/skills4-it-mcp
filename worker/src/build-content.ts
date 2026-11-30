@@ -1,12 +1,14 @@
 // Zet de ruwe JSON van de website om naar een compacte vorm voor de MCP-server.
 // Draait in het sync-script (Node), niet in de Worker.
 
-import type { Article, Category, Content, Training, TrainingEvent } from './types.ts';
+import type { Article, Category, Content, CopilotPrompt, Option, PromptLibrary, Training, TrainingEvent } from './types.ts';
 
 type Raw = {
   trainingen: any;
   artikelen: any;
   kennisbankIndex: any;
+  promptbibliotheek: any;
+  promptbibliotheekPrompts: any;
 };
 
 type Options = { siteUrl: string; today: string };
@@ -91,6 +93,49 @@ export function buildContent(raw: Raw, { siteUrl, today }: Options): Content {
     articleCategories,
     trainings,
     articles,
+    promptLibrary: toPromptLibrary(raw.promptbibliotheek, raw.promptbibliotheekPrompts, siteUrl),
+  };
+}
+
+// Invulvelden: {{Label|voorbeeld}} wordt [Label, bijv. voorbeeld], {{Label}} wordt [Label].
+export function fillIns(text: string): string {
+  return text.replace(/\{\{([^|}]+)(?:\|([^}]*))?\}\}/g, (_, label: string, example?: string) =>
+    example ? `[${label.trim()}, bijv. ${example.trim()}]` : `[${label.trim()}]`,
+  );
+}
+
+const options = (list: any): Option[] => (list ?? []).map((o: any) => ({ id: o.id, label: o.label }));
+
+export function toPromptLibrary(config: any, raw: any, siteUrl: string): PromptLibrary {
+  const url = `${siteUrl}/${String(config.slug).replace(/^\/|\/$/g, '')}/`;
+  const prompts: CopilotPrompt[] = (raw.prompts ?? []).map((p: any) => ({
+    id: p.id,
+    title: p.title,
+    app: p.app,
+    license: p.license,
+    level: p.level,
+    tasks: p.tasks ?? [],
+    roles: p.roles ?? [],
+    sectors: p.sectors ?? [],
+    prompt: fillIns(p.prompt),
+    why: p.why ?? '',
+    followUps: (p.followUps ?? []).map(fillIns),
+    check: p.check ?? '',
+    ...(p.data ? { data: p.data } : {}),
+    ...(p.note ? { note: p.note } : {}),
+    url: `${url}#prompt/${p.id}`,
+  }));
+  return {
+    url,
+    checkedDate: config.checkedDate ?? '',
+    apps: options(config.apps),
+    roles: options(config.roles),
+    sectors: options(config.sectors),
+    tasks: options(config.tasks),
+    levels: options(config.levels),
+    licenses: Object.entries(config.licenses ?? {}).map(([id, l]: [string, any]) => ({ id, label: l.label, text: l.text })),
+    licenseSources: (config.licenseSources ?? []).map((s: any) => ({ label: s.label, href: s.href })),
+    prompts,
   };
 }
 

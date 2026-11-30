@@ -44,6 +44,8 @@ jobs:
             data/trainingen.json
             data/kennisbank.json
             kennisbank/data/artikelen.json
+            data/promptbibliotheek.json
+            data/promptbibliotheek-prompts.json
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:

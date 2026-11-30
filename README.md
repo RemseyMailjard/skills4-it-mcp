@@ -1,6 +1,6 @@
 # Skills4-IT MCP-server
 
-Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.nl). Hiermee kunnen Claude en andere AI-assistenten de trainingen en de kennisbank van Skills4-IT doorzoeken en ernaar verwijzen: programma, leerdoelen, prijs, startdata en praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform.
+Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.nl). Hiermee kunnen Claude en andere AI-assistenten de trainingen, de kennisbank en de Copilot-promptbibliotheek van Skills4-IT doorzoeken en ernaar verwijzen: programma, leerdoelen, prijs, startdata, praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform, en kant-en-klare Copilot-prompts met de licentie die ze nodig hebben.
 
 - **MCP-endpoint:** `https://www.skills4-it.nl/mcp` (Streamable HTTP, geen login nodig, alleen-lezen)
 - **Inhoud:** Nederlands; de assistent antwoordt in de taal van de gebruiker
@@ -35,6 +35,9 @@ claude mcp add --transport http skills4-it https://www.skills4-it.nl/mcp
 | `search_knowledge_base` | Zoekt kennisbankartikelen |
 | `get_article` | Volledige tekst van een artikel in Markdown, lange artikelen in delen |
 | `list_categories` | Categorieën van trainingen en kennisbank, als filter voor de zoektools |
+| `search_prompts` | Zoekt Copilot-prompts uit de promptbibliotheek op app, rol, taak, licentie en niveau |
+| `get_prompt` | Eén Copilot-prompt met invulvelden, uitleg, vervolgprompts, controle en de benodigde licentie |
+| `copilot_license_info` | Wat je kunt met Copilot Chat, Copilot in de apps, de licentie, agents en Power Platform, met bronnen en controledatum |
 
 Alle tools zijn alleen-lezen (`readOnlyHint: true`).
 
@@ -43,6 +46,7 @@ Voorbeeldvragen:
 - "Welke Skills4-IT-training past bij mij als ik het AB-730-examen wil halen, en wanneer start de volgende?"
 - "Hoe koppel ik HubSpot aan Copilot Cowork? Gebruik de kennisbank van Skills4-IT."
 - "Vergelijk de Power BI-trainingen van Skills4-IT op duur en prijs."
+- "Ik werk bij HR. Geef me een Copilot-prompt van Skills4-IT voor een vacaturetekst en zeg welke licentie ik nodig heb."
 
 ## Opbouw
 

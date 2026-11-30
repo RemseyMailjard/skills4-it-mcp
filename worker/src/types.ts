@@ -54,6 +54,44 @@ export type Article = {
   markdown: string;
 };
 
+export type Option = { id: string; label: string };
+
+export type CopilotLicense = { id: string; label: string; text: string };
+
+// Eén prompt uit de Copilot-promptbibliotheek. Invulvelden ({{Label|voorbeeld}} op de site) staan
+// in `prompt` als [Label, bijv. voorbeeld].
+export type CopilotPrompt = {
+  id: string;
+  title: string;
+  app: string;
+  license: string;
+  level: string;
+  tasks: string[];
+  roles: string[];
+  sectors: string[];
+  prompt: string;
+  why: string;
+  followUps: string[];
+  check: string;
+  data?: string;
+  note?: string;
+  url: string;
+};
+
+export type PromptLibrary = {
+  url: string;
+  // Datum waarop de licentieteksten op Microsoft Learn zijn gecontroleerd.
+  checkedDate: string;
+  apps: Option[];
+  roles: Option[];
+  sectors: Option[];
+  tasks: Option[];
+  levels: Option[];
+  licenses: CopilotLicense[];
+  licenseSources: { label: string; href: string }[];
+  prompts: CopilotPrompt[];
+};
+
 export type Content = {
   generatedAt: string;
   siteUrl: string;
@@ -61,4 +99,5 @@ export type Content = {
   articleCategories: Category[];
   trainings: Training[];
   articles: Article[];
+  promptLibrary: PromptLibrary;
 };

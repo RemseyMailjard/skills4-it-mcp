@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { absolutize, connectorsMd, htmlToMarkdown, promptsMd } from '../src/build-content.ts';
+import { absolutize, connectorsMd, fillIns, htmlToMarkdown, promptsMd } from '../src/build-content.ts';
 import { tagLinks, withUtm } from '../src/links.ts';
 import { metricsFrom } from '../src/metrics.ts';
 import { index, normalize, search } from '../src/search.ts';
@@ -164,4 +164,30 @@ test('tellen: alleen toolnaam en clientnaam, nooit de argumenten', () => {
   const long = metricsFrom({ method: 'initialize', params: { clientInfo: { name: `<script>${'x'.repeat(80)}` } } });
   assert.equal(long[0].name, 'script' + 'x'.repeat(34));
   assert.deepEqual(metricsFrom(null), []);
+});
+
+test('invulvelden worden [Label, bijv. voorbeeld]', () => {
+  assert.equal(fillIns('Vat samen in {{Aantal punten|vijf}} punten voor {{Doelgroep}}.'), 'Vat samen in [Aantal punten, bijv. vijf] punten voor [Doelgroep].');
+});
+
+test('promptbibliotheek: alle prompts, unieke ids, bekende tags, geen ruwe invulvelden', () => {
+  const lib = content.promptLibrary;
+  assert.ok(lib.prompts.length >= 100, 'te weinig prompts: ' + lib.prompts.length);
+  assert.match(lib.checkedDate, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(lib.licenseSources.length > 0);
+  assert.equal(new Set(lib.prompts.map((p) => p.id)).size, lib.prompts.length);
+  const known = (list: { id: string }[]) => new Set(list.map((o) => o.id).concat('algemeen'));
+  const apps = known(lib.apps), roles = known(lib.roles), tasks = known(lib.tasks), licenses = known(lib.licenses), levels = known(lib.levels), sectors = known(lib.sectors);
+  for (const p of lib.prompts) {
+    assert.ok(apps.has(p.app) && licenses.has(p.license) && levels.has(p.level), 'onbekende tag in ' + p.id);
+    assert.ok(p.roles.every((r) => roles.has(r)) && p.tasks.every((t) => tasks.has(t)) && p.sectors.every((s) => sectors.has(s)), 'onbekende tag in ' + p.id);
+    assert.ok(!p.prompt.includes('{{') && p.followUps.every((f) => !f.includes('{{')), 'ruw invulveld in ' + p.id);
+    assert.ok(p.url.startsWith(SITE + '/gratis-tools/copilot-promptbibliotheek/#prompt/'), p.url);
+    assert.ok(p.why && p.check && p.followUps.length >= 2, 'onvolledige prompt ' + p.id);
+  }
+});
+
+test('zoeken in prompts vindt een Outlook-samenvatting', () => {
+  const idx = index(content.promptLibrary.prompts, (p) => [{ text: p.title + ' ' + p.app, weight: 1 }]);
+  assert.ok(search(idx, 'e-mailthread samenvatten', 5).some((h) => h.item.id === 'outlook-thread-samenvatten'));
 });
