@@ -28,6 +28,7 @@ Skills4-IT is a Dutch IT training company for Microsoft 365, Copilot, AI, Azure,
 What you can do:
 
 - Prepare for Microsoft and GitHub certification exams such as AZ-900. Claude explains what an exam covers (domains, weights, passing score, official study guide), quizzes you with practice questions one at a time, checks your answer and explains every option with links to Microsoft Learn. Questions are written by Skills4-IT, not real exam questions, and the answer is never sent with the question, so Claude cannot give it away.
+- Take a Skill Check: a short (about 10 questions) or full (about 20) test over all exam domains that ends with a score profile in an interactive card: your level, a score per domain, what to study, the questions you got wrong and your next step.
 - Read the Skills4-IT summary of all exam topics where one exists (currently AZ-900 and AB-900), per domain in Dutch with the English terms.
 - Find ready-to-use Microsoft 365 Copilot prompts by app (Outlook, Teams, Word, Excel and more), role and task, with the licence each prompt needs and how to check the result. Ask which Copilot licence a task requires.
 - Search trainings by topic or exam code, with programme, level, price and upcoming start dates, or ask which trainings start in a given month.
@@ -49,10 +50,11 @@ Kies in het portaal uit de lijst die daar staat. Voorstel, in deze volgorde:
 ## Use cases
 
 1. **Exam practice.** "Quiz me with three Skills4-IT practice questions for AZ-900. Ask one at a time, wait for my answer and explain why it is right or wrong." Uses `practice_questions` and `check_answer`.
-2. **Exam preparation.** "What does the AB-900 exam cover and how should I prepare?" and "Give me the Skills4-IT summary of the AZ-900 domain on Azure architecture." Uses `get_exam` and `get_exam_summary`.
-3. **Microsoft 365 Copilot prompts.** "Find a Skills4-IT Copilot prompt to summarise a long email thread in Outlook, and tell me which licence I need." Uses `search_prompts`, `get_prompt` and `copilot_license_info`.
-4. **Finding a training.** "Which Skills4-IT Power BI trainings start in January, and what do they cost?" Uses `search_trainings`, `upcoming_trainings` and `get_training`.
-5. **Background reading.** "Find a Skills4-IT article that compares Copilot Chat with Microsoft 365 Copilot." Uses `search_knowledge_base` and `get_article`.
+2. **Skill Check.** "Do a short Skill Check for AB-730 and show me my strengths and weaknesses." Uses `skill_check` and `skill_check_score`; in Claude the questions and the score profile appear as an interactive card.
+3. **Exam preparation.** "What does the AB-900 exam cover and how should I prepare?" and "Give me the Skills4-IT summary of the AZ-900 domain on Azure architecture." Uses `get_exam` and `get_exam_summary`.
+4. **Microsoft 365 Copilot prompts.** "Find a Skills4-IT Copilot prompt to summarise a long email thread in Outlook, and tell me which licence I need." Uses `search_prompts`, `get_prompt` and `copilot_license_info`.
+5. **Finding a training.** "Which Skills4-IT Power BI trainings start in January, and what do they cost?" Uses `search_trainings`, `upcoming_trainings` and `get_training`.
+6. **Background reading.** "Find a Skills4-IT article that compares Copilot Chat with Microsoft 365 Copilot." Uses `search_knowledge_base` and `get_article`.
 
 Tip voor de review: noem Skills4-IT in de testvraag, dan kiest Claude de connector.
 
@@ -61,7 +63,7 @@ Tip voor de review: noem Skills4-IT in de testvraag, dan kiest Claude de connect
 | Vraag | Antwoord |
 |---|---|
 | Does the server require authentication? | No. All data is public; there are no user accounts. |
-| What user data does the server receive? | The tool arguments Claude sends (search terms, filters, exam codes, the user's chosen answer option). No personal data is requested. |
+| What user data does the server receive? | The tool arguments Claude sends (search terms, filters, exam codes, the user's chosen answer options, including all answers of a Skill Check for scoring). No personal data is requested. |
 | Is user data stored or logged? | No. Tool arguments are used only to build the response and are not stored or logged. |
 | What is stored? | Per call: the tool or prompt name and the connecting client's name (e.g. "claude-ai"). No arguments, no IP address. Retention: three months. |
 | Infrastructure logs | Cloudflare Workers keeps technical request logs (time, URL, status) for at most seven days. Requests pass through the website host Cloud86, which briefly keeps the connecting IP address in a server log, as for any website visit. |
@@ -72,6 +74,6 @@ Tip voor de review: noem Skills4-IT in de testvraag, dan kiest Claude de connect
 
 ## Voor het indienen
 
-- Test alle 14 tools zelf als custom connector in Claude (dat heb je al).
+- Test alle 16 tools zelf als custom connector in Claude (dat heb je al).
 - Zet geen inloggegevens in het portaal; die zijn er ook niet.
 - Lees de zeven compliance-verklaringen in het portaal zelf voordat je ze aanvinkt.

@@ -20,7 +20,7 @@ const widgetHtml = (name) => readFileSync(path.join(root, 'widgets', 'dist', nam
 
 const client = new Client({ name: 'widget-preview', version: '1' });
 const [a, b] = InMemoryTransport.createLinkedPair();
-await createServerFactory(content, { practice: widgetHtml('oefenvraag') })().connect(a);
+await createServerFactory(content, { practice: widgetHtml('oefenvraag'), skillCheck: widgetHtml('skill-check') })().connect(a);
 await client.connect(b);
 
 const hostJs = buildSync({

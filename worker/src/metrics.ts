@@ -15,6 +15,8 @@ export const TOOLS = [
   'get_exam',
   'practice_questions',
   'check_answer',
+  'skill_check',
+  'skill_check_score',
   'get_exam_summary',
   'get_page',
 ];
