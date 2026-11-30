@@ -119,3 +119,11 @@ test('met widget: practice_questions en check_answer tonen de oefenvraag-widget'
   assert.equal(item.mimeType, 'text/html;profile=mcp-app');
   assert.equal(item.text, WIDGET);
 });
+
+test('de server stuurt naam, website en het logo mee', () => {
+  const info = plain.getServerVersion() as { title?: string; websiteUrl?: string; icons?: { src: string; mimeType?: string }[] };
+  assert.equal(info.title, 'Skills4-IT');
+  assert.equal(info.websiteUrl, 'https://www.skills4-it.nl');
+  assert.ok(info.icons?.some((i) => i.mimeType === 'image/png' && i.src.startsWith('https://www.skills4-it.nl/')));
+  assert.ok(info.icons?.some((i) => i.mimeType === 'image/svg+xml'));
+});

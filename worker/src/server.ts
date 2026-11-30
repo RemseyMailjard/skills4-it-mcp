@@ -24,7 +24,19 @@ import {
 import { index, normalize, search, tokenize } from './search.ts';
 import type { Article, Content, CopilotPrompt, ExamInfo, ExamSummary, Option, PracticeExam, PracticeQuestion, Training } from './types.ts';
 
-export const SERVER_INFO = { name: 'skills4-it', version: '1.7.0' };
+// Het logo van de site (de S uit het favicon), voor apps die een icoon bij de server tonen.
+// De bestanden staan op de website in assets/images/mcp/.
+export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon-512.png';
+export const SERVER_INFO = {
+  name: 'skills4-it',
+  title: 'Skills4-IT',
+  version: '1.7.0',
+  websiteUrl: 'https://www.skills4-it.nl',
+  icons: [
+    { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
+    { src: ICON_URL, mimeType: 'image/png', sizes: ['512x512'] },
+  ],
+};
 
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).

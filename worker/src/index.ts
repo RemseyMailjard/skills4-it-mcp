@@ -1,7 +1,7 @@
 import { createMcpHandler } from 'agents/mcp/server';
 import rawContent from './generated/content.json';
 import { record, TOOLS } from './metrics.ts';
-import { createServerFactory, INSTRUCTIONS, SERVER_INFO } from './server.ts';
+import { createServerFactory, ICON_URL, INSTRUCTIONS, SERVER_INFO } from './server.ts';
 import type { Content } from './types.ts';
 // Gebouwd door npm run build:widgets (zie widgets/).
 import practiceWidget from '../widgets/dist/oefenvraag/index.html';
@@ -17,6 +17,7 @@ function metadata() {
   return {
     name: SERVER_INFO.name,
     title: 'Skills4-IT',
+    icon: ICON_URL,
     version: SERVER_INFO.version,
     description:
       'Official Skills4-IT MCP server. Search and cite Skills4-IT trainings (programme, price, dates), the Skills4-IT knowledge base (kennisbank) about Microsoft 365, Copilot, AI, Azure and Power Platform, ready-to-use Microsoft 365 Copilot prompts with the licence each one needs, and Microsoft and GitHub exam information with free practice questions. Content is in Dutch.',
