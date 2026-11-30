@@ -2,20 +2,45 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { tagLinks } from './links.ts';
 import { registerPrompts } from './prompts.ts';
-import { index, normalize, search } from './search.ts';
+import {
+  DELIVERY_MODES,
+  EVENT_MODES,
+  ISO_DATE,
+  LEVELS,
+  datesIn,
+  describeWindow,
+  eventLine,
+  examCard,
+  examsIn,
+  inWindow,
+  isPast,
+  todayIso,
+  windowFrom,
+  type Window,
+} from './schedule.ts';
+import { index, normalize, search, tokenize } from './search.ts';
 import type { Article, Content, CopilotPrompt, ExamInfo, Option, PracticeExam, PracticeQuestion, Training } from './types.ts';
 
-export const SERVER_INFO = { name: 'skills4-it', version: '1.5.0' };
+export const SERVER_INFO = { name: 'skills4-it', version: '1.6.0' };
 
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
 For Microsoft 365 Copilot work, search_prompts and get_prompt give ready-to-use Copilot prompts from the Skills4-IT prompt library, filtered by app, role and task, and copilot_license_info explains which Copilot licence a task needs. Keep the fill-in fields in square brackets and tell the user to replace them. Always mention the licence a prompt needs and the date the licence information was checked.
 For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives free practice questions to quiz the user (ask first, reveal the answer after the user answers), and get_exam_summary gives the Skills4-IT summary of all exam topics where one exists.
+For dates, upcoming_trainings lists the start dates in a period ("welke trainingen starten in januari?").
+Pick the one tool that fits the question best; each tool description says when to use it and when not to. Put periods, delivery mode, level and other filters in the parameters, not in the query text.
 All content is in Dutch, except the practice questions, which are in English like the exams. Answer in the user's language and translate when needed.
-Always cite the Skills4-IT page URL returned by a tool when you use its content. Prices are per participant and excluding VAT unless stated otherwise. Dates and prices can change: point people to the training page to book or to check availability. Do not invent trainings, dates or prices that the tools did not return.`;
+Answer briefly with what the user asked for; do not repeat everything a tool returned. Always cite the Skills4-IT page URL returned by a tool when you use its content. Prices are per participant and excluding VAT unless stated otherwise. Dates and prices can change: point people to the training page to book or to check availability. Do not invent trainings, dates or prices that the tools did not return.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const PART_SIZE = 30_000;
+// Vaste aantallen resultaten: een handvol bij een zoekvraag, een compacte lijst bij bladeren zonder zoekvraag.
+const RESULTS = 5;
+const BROWSE = 20;
+const UPCOMING = 15;
+
+const dateParam = (what: string) =>
+  z.string().regex(ISO_DATE, 'Use YYYY-MM-DD').optional().describe(what);
 
 // Elke link naar de website krijgt utm_source=ai-assistant&utm_medium=mcp (zie links.ts).
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: tagLinks(t) }] });
@@ -87,7 +112,7 @@ export function createServerFactory(content: Content) {
     { text: `${p.prompt} ${p.why}`, weight: 1 },
   ]);
   const promptById = new Map(lib.prompts.map((p) => [p.id, p]));
-  const ids = (list: Option[]) => list.map((o) => o.id) as [string, ...string[]];
+  const ids = (list: { id: string }[]) => list.map((o) => o.id) as [string, ...string[]];
   const licenseDate = `Licence information checked on Microsoft Learn on ${lib.checkedDate}.`;
 
   // Examens: "AB-730", "ab730", "ab 730" of de slug van de examenpagina vinden hetzelfde examen.
@@ -102,6 +127,33 @@ export function createServerFactory(content: Content) {
   const unknownExam = (input: string) =>
     notFound(`No exam "${input}" at Skills4-IT. Available exams: ${examList}.`);
 
+  // Filters voor trainingen. Met een periode tellen alleen trainingen met een startdatum daarin,
+  // en bij online, klassikaal of hybride moet die startdatum ook die vorm hebben.
+  type TrainingFilter = { category?: string; mode?: string; level?: string; window?: Window };
+  const eventMode = (mode?: string) => ((EVENT_MODES as readonly string[]).includes(mode ?? '') ? mode : undefined);
+  const inCategory = (t: Training, category?: string) => !category || t.category === category || t.extraCategories.includes(category);
+  const trainingFits = (f: TrainingFilter) => (t: Training) =>
+    inCategory(t, f.category) &&
+    (!f.mode || t.deliveryModes.includes(f.mode)) &&
+    (!f.level || t.level === f.level) &&
+    (!f.window || t.events.some((e) => inWindow(e, f.window!) && (!eventMode(f.mode) || e.mode === f.mode)));
+  const filterText = (f: TrainingFilter) => {
+    const parts = [
+      f.category ? `category ${f.category}` : '',
+      f.mode ? f.mode : '',
+      f.level ? `level ${f.level}` : '',
+      f.window ? `with a start date ${describeWindow(f.window)}` : '',
+    ].filter(Boolean);
+    return parts.length ? ` (${parts.join(', ')})` : '';
+  };
+  const pastPeriod = (w: Window) =>
+    text(`The period ending ${w.end} is in the past. Skills4-IT only lists upcoming start dates (today is ${w.start}).`);
+  const cards = (query: string) => examsIn(query, content.exams).map(examCard);
+  const trainingCategoryParam = z
+    .enum(ids(content.trainingCategories))
+    .optional()
+    .describe(`Training category: ${content.trainingCategories.map((c) => `${c.id} (${c.name})`).join(', ')}`);
+
   return function createServer() {
     const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
 
@@ -109,36 +161,124 @@ export function createServerFactory(content: Content) {
       'search_trainings',
       {
         title: 'Search Skills4-IT trainings',
-        description:
-          'Search the Skills4-IT training catalogue (Dutch). Matches title, exam code (e.g. "AB-730", "PL-300"), topic, learning outcomes and programme. Returns title, slug, level, duration, delivery modes, price, next start date and URL. Use get_training with the slug for the full programme. Leave query empty to list trainings.',
+        description: `Use this when the user looks for a Skills4-IT training on a topic, or asks what a training costs, how long it takes, its level or format, or whether Skills4-IT offers something.
+Examples:
+- "Is er een training Copilot Studio?"
+- "Power BI-cursus voor beginners, online"
+- "Wat kost de AZ-900-training?"
+- "Training agents bouwen zonder code"
+
+Do not use this when the question is about when trainings start in a period ("welke trainingen starten in januari?"): use upcoming_trainings. Not for what an exam covers or how to prepare (get_exam), and not for how-to questions (search_knowledge_base).
+
+Keep the words that make the request specific: "copilot agents bouwen zonder code", not just "copilot". Keep exam codes as codes ("AB-730"). Put format, level and period in the parameters, not in the query: "online Power BI-training voor beginners in februari" becomes query="power bi", mode="online", level="beginner" and start_date/end_date for February. Leave both dates unset when the user names no period.
+
+When the query names an exam code, the result starts with an exam card (exam page, free practice exam, summary); call get_exam only when the user asks what the exam covers.
+Returns at most ${RESULTS} trainings with slug, level, duration, formats, price, start dates and URL, or a compact list of up to ${BROWSE} when the query is empty. Use get_training with the slug for the full programme.`,
         inputSchema: z.object({
           query: z
             .string()
             .default('')
-            .describe('Search terms or exam code, e.g. "copilot agents", "power bi", "AZ-900". Empty lists trainings.'),
-          category: z
-            .string()
+            .describe('What the training is about, or an exam code, e.g. "copilot agents bouwen", "power bi", "AZ-900". Empty lists trainings that match the filters.'),
+          category: trainingCategoryParam,
+          mode: z
+            .enum(DELIVERY_MODES)
             .optional()
-            .describe('Optional category id from list_categories, e.g. "ai-copilot"'),
-          limit: z.number().int().min(1).max(25).optional().describe('Max results (default 8)'),
+            .describe('Format: online, klassikaal (classroom), hybride, incompany (for a team at your organisation) or e-learning'),
+          level: z.enum(LEVELS).optional().describe('Level: beginner, intermediate or advanced'),
+          start_date: dateParam('Only trainings with a start date on or after this date (YYYY-MM-DD). Set only when the user names a period.'),
+          end_date: dateParam('Only trainings with a start date on or before this date (YYYY-MM-DD). Set only when the user names a period.'),
         }),
         annotations: READ_ONLY,
       },
-      async ({ query, category, limit }) => {
-        const hits = search(
-          trainingIndex,
-          query,
-          limit ?? 8,
-          category ? (t) => t.category === category || t.extraCategories.includes(category) : undefined,
-        );
+      async ({ query, category, mode, level, start_date, end_date }) => {
+        const window = start_date || end_date ? windowFrom(start_date, end_date, todayIso()) : undefined;
+        if (window && isPast(window)) return pastPeriod(window);
+        const filter: TrainingFilter = { category, mode, level, window };
+        const fits = trainingFits(filter);
+        const head = cards(query);
+        const browse = !tokenize(query).length;
+        const hits = search(trainingIndex, query, browse ? BROWSE : RESULTS, fits);
         if (!hits.length) {
           return text(
-            `No Skills4-IT trainings found for "${query}". Try broader terms, or see all trainings at ${content.siteUrl}/trainingen.html`,
+            [
+              ...head,
+              `No Skills4-IT trainings found${query ? ` for "${query}"` : ''}${filterText(filter)}.` +
+                (filterText(filter) ? ' Try fewer filters or another period.' : ' Try broader terms.') +
+                ` All trainings: ${content.siteUrl}/trainingen.html`,
+            ].join('\n\n'),
           );
         }
-        return text(
-          `${hits.length} training(s)${query ? ` for "${query}"` : ''}:\n\n` + hits.map(({ item }) => trainingSummary(item)).join('\n\n'),
-        );
+        const total = browse ? content.trainings.filter(fits).length : hits.length;
+        const intro = `${total} training(s)${query ? ` for "${query}"` : ''}${filterText(filter)}${total > hits.length ? `, showing ${hits.length}` : ''}:`;
+        const body = browse
+          ? hits.map(({ item }) => trainingLine(item, window, mode)).join('\n')
+          : hits.map(({ item }) => trainingSummary(item, window, mode)).join('\n\n');
+        return text([...head, `${intro}\n\n${body}`].join('\n\n'));
+      },
+    );
+
+    server.registerTool(
+      'upcoming_trainings',
+      {
+        title: 'Upcoming Skills4-IT training dates',
+        description: `Use this for date-driven questions about when Skills4-IT trainings run.
+Examples:
+- "Welke trainingen starten in januari?"
+- "Is er volgende week nog een online Copilot-training?"
+- "Wanneer is de volgende PL-300-training?"
+- "Wat staat er in december op de planning?"
+
+Put the period in start_date and end_date (YYYY-MM-DD), resolving relative periods such as "volgende maand" against today's date. Do not narrow the window further than the user asked. Leave both dates unset when the user names no period: "wanneer is de volgende PL-300?" asks for the next dates, not for today.
+query is the topic only ("copilot", "power bi", "AZ-900"), or empty for all trainings. Do not put dates or "online" in the query; use mode.
+
+Do not use this for the content, programme or price of a training (search_trainings, get_training), or for exam dates at Pearson VUE (not in this data).
+Returns up to ${UPCOMING} start dates in date order, each with time, format, training, price and URL. When there is nothing in the period, it returns the next dates after it. Dates are start dates: for trainings of several days the first day is shown.`,
+        inputSchema: z.object({
+          query: z.string().default('').describe('Topic or exam code, e.g. "copilot", "power bi", "AZ-900". Empty for all trainings.'),
+          start_date: dateParam('First day of the period (YYYY-MM-DD). Default: today.'),
+          end_date: dateParam('Last day of the period (YYYY-MM-DD). Default: no end.'),
+          mode: z.enum(EVENT_MODES).optional().describe('Only dates in this format: online, klassikaal (classroom) or hybride'),
+          category: trainingCategoryParam,
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ query, start_date, end_date, mode, category }) => {
+        const window = windowFrom(start_date, end_date, todayIso());
+        if (isPast(window)) return pastPeriod(window);
+        let pool = content.trainings.filter((t) => inCategory(t, category));
+        if (tokenize(query).length) {
+          // Alleen trainingen die echt over het onderwerp gaan, niet elke training die het woord ergens noemt.
+          // De lat ligt bij de best passende training, ook als die geen datum in de periode heeft.
+          const hits = search(trainingIndex, query, pool.length, (t) => inCategory(t, category));
+          const top = hits[0]?.score ?? 0;
+          pool = hits.filter((h) => h.score >= top * 0.5).map((h) => h.item);
+        }
+        if (!pool.length) {
+          return text(`No Skills4-IT trainings found for "${query}". Try search_trainings with broader terms, or see ${content.siteUrl}/planning/`);
+        }
+        const about = `${query ? ` for "${query}"` : ''}${mode ? ` (${mode})` : ''}${category ? ` in category ${category}` : ''}`;
+        const all = datesIn(pool, window, mode);
+        const out: string[] = [`Today is ${todayIso()}.`];
+        if (all.length) {
+          out.push(
+            `${all.length} start date(s)${about} ${describeWindow(window)}${all.length > UPCOMING ? `, showing the first ${UPCOMING}` : ''}:`,
+            ...all.slice(0, UPCOMING).map(eventLine),
+          );
+        } else {
+          out.push(`No public start dates${about} ${describeWindow(window)}.`);
+          const later = window.end ? datesIn(pool, { start: window.start }, mode).filter((d) => d.event.date > window.end!).slice(0, 3) : [];
+          if (later.length) out.push('', 'The next dates after this period:', ...later.map(eventLine));
+        }
+        const undated = query ? pool.filter((t) => !t.events.length).slice(0, 5) : [];
+        const isElearning = (t: Training) => t.deliveryModes.includes('e-learning');
+        const elearning = undated.filter(isElearning);
+        const onRequest = undated.filter((t) => !isElearning(t));
+        if (elearning.length) out.push('', 'E-learning, start any time:', ...elearning.map((t) => `- ${t.title} (slug: ${t.slug}): ${t.url}`));
+        if (onRequest.length) {
+          out.push('', 'No public dates, available on request or as an in-company training:', ...onRequest.map((t) => `- ${t.title} (slug: ${t.slug}): ${t.url}`));
+        }
+        out.push('', 'Check availability and book on the training page. Full schedule: ' + `${content.siteUrl}/planning/`);
+        return text(out.join('\n'));
       },
     );
 
@@ -146,8 +286,14 @@ export function createServerFactory(content: Content) {
       'get_training',
       {
         title: 'Get a Skills4-IT training',
-        description:
-          'Get the full details of one Skills4-IT training: description, target audience, prerequisites, learning outcomes, modules and agenda, materials, certification, price, upcoming dates, FAQ and related knowledge base articles. Accepts the slug from search_trainings or an exam code such as "AB-730".',
+        description: `Use this when the user wants the details of one Skills4-IT training: what you learn, the programme and agenda, target audience, prerequisites, what is included, certification, price, all upcoming dates and the FAQ.
+Examples:
+- "Wat leer ik in de AB-730-training?"
+- "Wat is het programma van de Power BI-training?"
+- "Welke voorkennis heb ik nodig voor AZ-104?"
+
+Accepts the slug from search_trainings or upcoming_trainings, or an exam code such as "AB-730".
+Do not use this to find trainings on a topic (search_trainings) or dates in a period (upcoming_trainings).`,
         inputSchema: z.object({
           slug: z.string().describe('Training slug (from search_trainings) or exam code'),
         }),
@@ -170,23 +316,54 @@ export function createServerFactory(content: Content) {
       'search_knowledge_base',
       {
         title: 'Search the Skills4-IT knowledge base',
-        description:
-          'Search articles in the Skills4-IT knowledge base (kennisbank, Dutch): how-tos, comparisons, exam guides and tips on Microsoft 365, Copilot, AI agents, Claude, Azure, Power Platform, Excel and more. Returns title, slug, date, excerpt and URL. Use get_article with the slug for the full text.',
+        description: `Use this when the user asks how something works, wants to compare options, needs a how-to or tips, or wants an exam guide, on Microsoft 365, Copilot, AI agents, Claude, Azure, Power Platform, Excel and more. Articles are in Dutch.
+Examples:
+- "Wat is het verschil tussen Copilot Chat en Microsoft 365 Copilot?"
+- "Hoe koppel ik connectoren in Copilot Cowork?"
+- "AB-730 of AB-731, welk examen past bij mij?"
+- "Wat is er nieuw in de kennisbank?" (empty query, newest first)
+
+Do not use this to find a training (search_trainings), for exam facts such as domains and passing score (get_exam), or for ready-made Copilot prompts (search_prompts).
+
+Keep the words that make the question specific: "copilot chat vs microsoft 365 copilot", not just "copilot", which matches dozens of articles. Set start_date/end_date only when the user asks for articles from a period ("wat is er deze maand verschenen?").
+When the query names an exam code, the result starts with an exam card.
+Returns at most ${RESULTS} articles with slug, date, excerpt and URL (up to ${BROWSE}, newest first, when the query is empty). Use get_article with the slug for the full text.`,
         inputSchema: z.object({
-          query: z.string().describe('Search terms, e.g. "copilot cowork connectoren", "AB-730 examen"'),
-          category: z.string().optional().describe('Optional category id from list_categories'),
-          limit: z.number().int().min(1).max(25).optional().describe('Max results (default 8)'),
+          query: z.string().default('').describe('Search terms, e.g. "copilot cowork connectoren", "AB-730 examen". Empty lists the newest articles.'),
+          category: z
+            .enum(ids(content.articleCategories))
+            .optional()
+            .describe(`Knowledge base category: ${content.articleCategories.map((c) => `${c.id} (${c.name})`).join(', ')}`),
+          start_date: dateParam('Only articles published on or after this date (YYYY-MM-DD)'),
+          end_date: dateParam('Only articles published on or before this date (YYYY-MM-DD)'),
         }),
         annotations: READ_ONLY,
       },
-      async ({ query, category, limit }) => {
-        const hits = search(articleIndex, query, limit ?? 8, category ? (a) => a.category === category : undefined);
+      async ({ query, category, start_date, end_date }) => {
+        const fits = (a: Article) =>
+          (!category || a.category === category) &&
+          (!start_date || a.publishedDate >= start_date) &&
+          (!end_date || a.publishedDate <= end_date);
+        const head = cards(query);
+        const browse = !tokenize(query).length;
+        const period = start_date || end_date ? ` published ${start_date ? `from ${start_date}` : ''}${start_date && end_date ? ' ' : ''}${end_date ? `until ${end_date}` : ''}` : '';
+        const hits = browse
+          ? content.articles
+              .filter(fits)
+              .sort((a, b) => b.publishedDate.localeCompare(a.publishedDate))
+              .slice(0, BROWSE)
+              .map((item) => ({ item }))
+          : search(articleIndex, query, RESULTS, fits);
         if (!hits.length) {
-          return text(`No knowledge base articles found for "${query}". Browse all articles at ${content.siteUrl}/kennisbank.html`);
+          return text(
+            [...head, `No knowledge base articles found${query ? ` for "${query}"` : ''}${period}. Browse all articles at ${content.siteUrl}/kennisbank.html`].join('\n\n'),
+          );
         }
-        return text(
-          `${hits.length} article(s) for "${query}":\n\n` + hits.map(({ item }) => articleSummary(item)).join('\n\n'),
-        );
+        const intro = `${hits.length} article(s)${query ? ` for "${query}"` : ', newest first'}${period}:`;
+        const body = browse
+          ? hits.map(({ item: a }) => `- **${a.title}** (slug: ${a.slug}) · ${a.publishedDate} · ${a.url}`).join('\n')
+          : hits.map(({ item }) => articleSummary(item)).join('\n\n');
+        return text([...head, `${intro}\n\n${body}`].join('\n\n'));
       },
     );
 
@@ -194,7 +371,8 @@ export function createServerFactory(content: Content) {
       'get_article',
       {
         title: 'Get a Skills4-IT knowledge base article',
-        description: `Get the full text (Markdown) of one Skills4-IT knowledge base article, with its URL, date and related trainings. Long articles are split into parts of ${PART_SIZE.toLocaleString('en')} characters; request the next part with "part".`,
+        description: `Use this after search_knowledge_base when the answer needs the details of an article: the steps of a how-to, a comparison table, the examples. Returns the full text (Markdown) with URL, date and related trainings. Long articles are split into parts of ${PART_SIZE.toLocaleString('en')} characters; request the next part with "part" only when you need it.
+Do not use this to find articles: search_knowledge_base does that and its excerpt is often enough.`,
         inputSchema: z.object({
           slug: z.string().describe('Article slug from search_knowledge_base'),
           part: z.number().int().min(1).optional().describe('Part number for long articles (default 1)'),
@@ -218,8 +396,8 @@ export function createServerFactory(content: Content) {
       'list_categories',
       {
         title: 'List Skills4-IT categories',
-        description:
-          'List the training categories and knowledge base categories with their ids and the number of items in each. Use the ids as the "category" filter in the search tools.',
+        description: `Use this when the user asks which subjects Skills4-IT covers ("Welke vakgebieden hebben jullie?", "Waar kan ik bij jullie training in volgen?"). Returns the training and knowledge base categories with a description and the number of items in each.
+Do not call this before searching: the category parameters of the search tools already list the valid ids.`,
         inputSchema: z.object({}),
         annotations: READ_ONLY,
       },
@@ -245,8 +423,16 @@ export function createServerFactory(content: Content) {
       'search_prompts',
       {
         title: 'Search Skills4-IT Copilot prompts',
-        description:
-          'Search the Skills4-IT Copilot prompt library (Dutch): ready-to-use prompts for Microsoft 365 Copilot in Outlook, Teams, Word, Excel, PowerPoint, Copilot Chat, agents and Power Platform. Filter by app, role, task, licence and level; prompts for everyone (role "algemeen") are included with every role. Returns title, id, app, licence, level and URL. Use get_prompt with the id for the full prompt. Leave query empty to list prompts that match the filters.',
+        description: `Use this when the user wants a ready-to-use prompt for Microsoft 365 Copilot, or help getting a task done with Copilot in Outlook, Teams, Word, Excel, PowerPoint, Copilot Chat, agents or Power Platform. Prompts are in Dutch.
+Examples:
+- "Prompt om notulen van een Teams-vergadering te maken"
+- "Copilot-prompt voor een offerte in Word"
+- "Hoe vat ik met Copilot mijn mailbox samen?"
+
+Do not use this for licence questions (copilot_license_info) or for learning Copilot in a course (search_trainings). The prompts are written for Microsoft 365 Copilot; say so when the user works with another AI tool.
+
+Describe the task in the query and put app, role, task, licence and level in the parameters: "prompt voor HR in Outlook om sollicitanten te antwoorden" becomes query="sollicitanten antwoorden", app and role set. Prompts for everyone (role "algemeen") are included with every role.
+Returns at most ${RESULTS} prompts with id, app, licence, level and URL (up to ${BROWSE} when the query is empty). Use get_prompt with the id for the full prompt.`,
         inputSchema: z.object({
           query: z.string().default('').describe('What the user wants to do, e.g. "notulen teams", "mail beantwoorden", "draaitabel"'),
           app: z.enum(ids(lib.apps)).optional().describe(`App: ${lib.apps.map((o) => `${o.id} (${o.label})`).join(', ')}`),
@@ -257,11 +443,10 @@ export function createServerFactory(content: Content) {
             .optional()
             .describe(`Licence the prompt needs: ${lib.licenses.map((l) => `${l.id} (${l.label})`).join(', ')}. See copilot_license_info.`),
           level: z.enum(ids(lib.levels)).optional().describe(`Level: ${lib.levels.map((o) => o.id).join(', ')}`),
-          limit: z.number().int().min(1).max(25).optional().describe('Max results (default 8)'),
         }),
         annotations: READ_ONLY,
       },
-      async ({ query, app, role, task, license, level, limit }) => {
+      async ({ query, app, role, task, license, level }) => {
         const fits = (p: CopilotPrompt) =>
           (!app || p.app === app) &&
           (!role || p.roles.includes(role) || p.roles.includes('algemeen')) &&
@@ -271,7 +456,7 @@ export function createServerFactory(content: Content) {
         // Met een rol eerst de prompts die echt voor die rol zijn, daarna die voor iedereen (in zoekvolgorde).
         const all = search(promptIndex, query, lib.prompts.length, fits);
         const ranked = role ? [...all.filter((h) => h.item.roles.includes(role)), ...all.filter((h) => !h.item.roles.includes(role))] : all;
-        const hits = ranked.slice(0, limit ?? 8);
+        const hits = ranked.slice(0, tokenize(query).length ? RESULTS : BROWSE);
         if (!hits.length) {
           return text(`No Copilot prompts found${query ? ` for "${query}"` : ''} with these filters. Try fewer filters or broader terms. The full library: ${lib.url}`);
         }
@@ -288,7 +473,7 @@ export function createServerFactory(content: Content) {
       {
         title: 'Get a Skills4-IT Copilot prompt',
         description:
-          'Get one prompt from the Skills4-IT Copilot prompt library: the prompt text with fill-in fields in square brackets, why it works, follow-up prompts, how to check the result, what data not to enter, and the Copilot licence it needs. Use the id from search_prompts.',
+          'Use this after search_prompts to give the user the full prompt: the text with fill-in fields in square brackets, why it works, follow-up prompts, how to check the result, what data not to enter, and the Copilot licence it needs. Use the id from search_prompts. Do not use this to find prompts.',
         inputSchema: z.object({
           id: z.string().describe('Prompt id from search_prompts'),
         }),
@@ -311,8 +496,14 @@ export function createServerFactory(content: Content) {
       'copilot_license_info',
       {
         title: 'Explain Microsoft 365 Copilot licences',
-        description:
-          'Explain what each kind of Microsoft 365 Copilot access can do, as used in the Skills4-IT prompt library: Copilot Chat (free with a work account), Copilot in the apps, the Microsoft 365 Copilot licence, building agents, and Power Platform. Returns the explanation, the Microsoft Learn sources and the date it was checked. Omit "license" to get all of them.',
+        description: `Use this when the user asks which Copilot access or licence a task needs, or what they can do with the access they have.
+Examples:
+- "Heb ik een licentie nodig voor Copilot in Word?"
+- "Wat kan ik met de gratis Copilot Chat?"
+- "Wat is het verschil tussen Copilot Chat en een Microsoft 365 Copilot-licentie?"
+
+Covers Copilot Chat (free with a work account), Copilot in the apps, the Microsoft 365 Copilot licence, building agents, and Power Platform. Returns the explanation, the Microsoft Learn sources and the date it was checked. Omit "license" to get all of them.
+Do not use this for licence prices: they are not in this data, so refer the user to Microsoft or their licence partner.`,
         inputSchema: z.object({
           license: z
             .enum(ids(lib.licenses))
@@ -343,7 +534,14 @@ export function createServerFactory(content: Content) {
       'get_exam',
       {
         title: 'Get a Microsoft or GitHub certification exam',
-        description: `Get what a Microsoft or GitHub certification exam covers, as described by Skills4-IT (Dutch): certification, level, passing score and other facts, the skills measured per domain with their weight, who it is for, how to prepare, the official study guide, matching Skills4-IT trainings and articles, and whether a free practice exam and summary exist. Exams: ${examList}.`,
+        description: `Use this when the user asks about a Microsoft or GitHub certification exam: what it covers, the domains and their weight, the passing score, who it is for, how to prepare, or which training fits.
+Examples:
+- "Wat moet ik kennen voor AZ-900?"
+- "Hoe bereid ik me voor op AB-730?"
+- "Welke onderwerpen zitten in PL-300?"
+
+Do not use this to quiz the user (practice_questions), to explain every exam topic in depth (get_exam_summary), or for training dates (upcoming_trainings). Exam dates and booking at Pearson VUE are not in this data.
+Returns the facts, skills measured per domain, preparation steps, the official study guide, matching Skills4-IT trainings and articles, and whether a free practice exam and summary exist (Dutch). Exams: ${examList}.`,
         inputSchema: z.object({
           exam: z.string().describe('Exam code, e.g. "AB-730", "AZ-900", "GH-300"'),
         }),
@@ -359,8 +557,15 @@ export function createServerFactory(content: Content) {
       'practice_questions',
       {
         title: 'Get Skills4-IT practice exam questions',
-        description:
-          'Get practice questions for a Microsoft or GitHub exam from the free Skills4-IT practice exams: own questions written by Skills4-IT, not real exam questions. Each question comes with the correct answer, an explanation per option and further reading. Quiz the user: show the question and the options only, wait for their answer, then give the correct answer and the explanation. Pass the keys of questions already asked in "exclude" to get new ones. Questions are in English, like the exams.',
+        description: `Use this when the user wants to practise for a Microsoft or GitHub exam or be quizzed.
+Examples:
+- "Overhoor me voor AZ-900"
+- "Geef me een oefenvraag voor AB-730 over agents"
+- "Ben ik klaar voor het PL-300-examen?"
+
+Quiz the user: show the case, the question and the options only, wait for their answer, then give the correct answer and the explanation. One question at a time works best: count=1, and pass the keys of questions already asked in "exclude". Questions are in English, like the exams; explain in the user's language.
+These are own questions written by Skills4-IT from the free practice exams, not real exam questions. Do not present them as real exam questions and do not use this for exam dumps.
+Do not use this to explain what an exam covers (get_exam).`,
         inputSchema: z.object({
           exam: z.string().describe('Exam code, e.g. "AB-730", "AZ-900"'),
           domain: z.number().int().min(1).max(9).optional().describe('Only questions from this exam domain (number, see get_exam or the list in the answer)'),
@@ -396,7 +601,12 @@ export function createServerFactory(content: Content) {
       'get_exam_summary',
       {
         title: 'Get a Skills4-IT exam summary',
-        description: `Get the Skills4-IT summary of an exam (Dutch, with the English terms): every topic of the official study guide explained per domain. Long summaries are split into parts of ${PART_SIZE.toLocaleString('en')} characters; request the next part with "part". Summaries exist for: ${content.examSummaries.map((s) => s.code).join(', ')}.`,
+        description: `Use this when the user wants to study or review the exam topics in depth: every topic of the official study guide explained per domain, in Dutch with the English terms.
+Examples:
+- "Leg alle AZ-900-onderwerpen uit"
+- "Samenvatting van AB-900 domein 2"
+
+Do not use this for quick exam facts such as domains and passing score (get_exam). Long summaries are split into parts of ${PART_SIZE.toLocaleString('en')} characters; request the next part with "part". Summaries exist for: ${content.examSummaries.map((s) => s.code).join(', ')}.`,
         inputSchema: z.object({
           exam: z.string().describe('Exam code, e.g. "AZ-900"'),
           part: z.number().int().min(1).optional().describe('Part number (default 1)'),
@@ -508,16 +718,32 @@ export function createServerFactory(content: Content) {
     );
   }
 
-  function trainingSummary(t: Training): string {
-    const next = t.events[0];
+  // De startdata die bij de vraag horen: in de periode en de vorm als die gevraagd zijn, anders de eerstvolgende.
+  function relevantDates(t: Training, window?: Window, mode?: string) {
+    const m = eventMode(mode);
+    return t.events.filter((e) => (!window || inWindow(e, window)) && (!m || e.mode === m));
+  }
+
+  function datesText(t: Training, window?: Window, mode?: string): string {
+    const dates = relevantDates(t, window, mode);
+    if (!dates.length) return t.events.length ? `Next start date: ${t.events[0].date} (${t.events[0].mode})` : 'No public dates scheduled; available on request or in-company.';
+    const shown = dates.slice(0, window ? 4 : 1).map((e) => `${e.date} (${e.mode})`);
+    return `${window ? `Start dates ${describeWindow(window)}` : 'Next start date'}: ${shown.join(', ')}${dates.length > shown.length && window ? ` and ${dates.length - shown.length} more` : ''}`;
+  }
+
+  function trainingSummary(t: Training, window?: Window, mode?: string): string {
     return [
       `### ${t.title}`,
       `slug: ${t.slug}`,
       t.description,
       `Level: ${t.level || '–'} · Duration: ${t.duration || '–'} · Delivery: ${t.deliveryModes.join(', ') || '–'} · Price: ${t.price}`,
-      next ? `Next start date: ${next.date} (${next.mode})` : 'No public dates scheduled; available on request or in-company.',
+      datesText(t, window, mode),
       `URL: ${t.url}`,
     ].join('\n');
+  }
+
+  function trainingLine(t: Training, window?: Window, mode?: string): string {
+    return `- **${t.title}** (slug: ${t.slug}) · ${t.level || '–'} · ${t.duration || '–'} · ${t.price} · ${datesText(t, window, mode)} · ${t.url}`;
   }
 
   function trainingDetail(t: Training): string {

@@ -4,6 +4,7 @@
 
 export const TOOLS = [
   'search_trainings',
+  'upcoming_trainings',
   'get_training',
   'search_knowledge_base',
   'get_article',

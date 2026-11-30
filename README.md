@@ -28,11 +28,14 @@ claude mcp add --transport http skills4-it https://www.skills4-it.nl/mcp
 
 ## Tools
 
+Elke toolbeschrijving zegt wanneer de assistent de tool gebruikt en wanneer niet, met voorbeeldvragen en hoe de zoekvraag eruitziet: periode, vorm en niveau gaan in de parameters, niet in de zoektekst. `test/tools.test.ts` controleert dat elke beschrijving dat doet en alleen tools noemt die bestaan.
+
 | Tool | Wat het doet |
 | --- | --- |
-| `search_trainings` | Zoekt trainingen op onderwerp of examencode (bijv. `AB-730`), met prijs, duur en eerstvolgende startdatum |
+| `search_trainings` | Zoekt trainingen op onderwerp of examencode (bijv. `AB-730`), met filters op vorm, niveau en periode; hooguit 5 resultaten, bij een examencode eerst een examenkaart |
+| `upcoming_trainings` | Startdata in een periode, op datum, met filter op vorm; is er niets in de periode, dan de eerstvolgende data daarna |
 | `get_training` | Volledige training: doelgroep, voorkennis, leerdoelen, modules, agenda, prijs, startdata, FAQ, gerelateerde artikelen |
-| `search_knowledge_base` | Zoekt kennisbankartikelen |
+| `search_knowledge_base` | Zoekt kennisbankartikelen, met filter op publicatiedatum; zonder zoekvraag de nieuwste eerst |
 | `get_article` | Volledige tekst van een artikel in Markdown, lange artikelen in delen |
 | `list_categories` | Categorieën van trainingen en kennisbank, als filter voor de zoektools |
 | `search_prompts` | Zoekt Copilot-prompts uit de promptbibliotheek op app, rol, taak, licentie en niveau |
@@ -61,6 +64,7 @@ worker/                           Cloudflare Worker met de MCP-server
   scripts/sync-content.mjs        haalt de data van www.skills4-it.nl op
   src/build-content.ts            maakt er compacte Markdown van
   src/generated/content.json      meegebundelde inhoud
+  src/schedule.ts                 startdata, periodes, filters en de examenkaart
   src/search.ts                   zoeken (Nederlands, examencodes, samenstellingen)
   src/server.ts                   de MCP-tools
   src/links.ts                    campagneparameters op links naar de site
