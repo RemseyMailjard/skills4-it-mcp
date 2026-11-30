@@ -7,7 +7,7 @@ Teksten om in te vullen op https://claude.ai/directory/manage (MCP connector). E
 | Veld | Waarde |
 |---|---|
 | Server name | Skills4-IT |
-| Server URL | https://www.skills4-it.nl/mcp |
+| Server URL | https://mcp.skills4-it.nl/mcp |
 | Transport / auth | Streamable HTTP, no authentication |
 | Documentation URL | https://www.skills4-it.nl/mcp-server/#in-english |
 | Privacy policy URL | https://www.skills4-it.nl/privacy.html#mcp-server-en |
