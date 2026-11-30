@@ -48,7 +48,7 @@ test('practice_questions bevat nergens het juiste antwoord of de uitleg', async 
     const view = r.structuredContent as { questions: { key: string }[] };
     assert.equal(view.questions.length, 5);
     for (const { key } of view.questions) {
-      const q = byKey.get(key)!;
+      const q = byKey.get(key.split('~')[0])!;
       for (const explanation of Object.values(q.explain)) {
         assert.ok(!everything.includes(explanation), `${key}: uitleg staat in de vraag`);
       }
@@ -83,6 +83,76 @@ test('check_answer: goed, fout, meerdere antwoorden en foute invoer', async () =
 
   assert.ok((await call(plain, 'check_answer', { key: q.key, answer: 'geen idee' })).isError);
   assert.ok((await call(plain, 'check_answer', { key: 'bestaat-niet-01', answer: 'A' })).isError);
+});
+
+// De getoonde letter(s) van het juiste antwoord bij een sleutel als "az900-12~cadb".
+const shownCorrect = (key: string) => {
+  const [base, order] = key.split('~');
+  return byKey.get(base)!.correct.map((c) => 'abcdef'[order.indexOf(c)]).sort();
+};
+
+test('opties zijn geschud; de volgorde staat in de sleutel en check_answer vertaalt terug', async () => {
+  for (const exam of ['AZ-900', 'AB-730', 'AB-400']) {
+    const r = await call(plain, 'practice_questions', { exam, count: 5 });
+    const view = r.structuredContent as { questions: { key: string; options: { id: string; text: string }[] }[] };
+    for (const q of view.questions) {
+      const [base, order] = q.key.split('~');
+      const bankQ = byKey.get(base)!;
+      assert.equal(order.length, bankQ.options.length, `${q.key}: volgorde in de sleutel`);
+      assert.deepEqual(q.options.map((o) => o.id), [...'abcdef'].slice(0, bankQ.options.length), 'letters op volgorde');
+      q.options.forEach((o, i) => assert.equal(o.text, bankQ.options.find((b) => b.id === order[i])!.text, `${q.key}: tekst bij ${o.id}`));
+      assert.ok(r.text.includes(`## Question ${q.key} `), `${q.key}: volledige sleutel in de tekst`);
+
+      const right = shownCorrect(q.key);
+      const good = await call(plain, 'check_answer', { key: q.key, answer: right.join(', ') });
+      const a = good.structuredContent as { isCorrect: boolean; key: string; correct: string[]; options: { text: string }[] };
+      assert.equal(a.isCorrect, true, `${q.key}: juiste getoonde letter`);
+      assert.equal(a.key, q.key);
+      assert.deepEqual(a.correct, right);
+      assert.deepEqual(a.options.map((o) => o.text), q.options.map((o) => o.text), 'uitleg in de getoonde volgorde');
+      const wrong = q.options.find((o) => !right.includes(o.id))!.id;
+      const bad = (await call(plain, 'check_answer', { key: q.key, answer: wrong })).structuredContent as { isCorrect: boolean };
+      assert.equal(bad.isCorrect, false);
+    }
+  }
+});
+
+test('het juiste antwoord staat niet meer vooral op A', async () => {
+  // In de AZ-900-bank is A bij bijna 9 van de 10 vragen goed; geschud hoort dat rond 1 op 4 te liggen.
+  const tally = { a: 0, all: 0 };
+  for (let i = 0; i < 40; i++) {
+    const r = await call(plain, 'practice_questions', { exam: 'AZ-900', count: 5 });
+    for (const q of (r.structuredContent as { questions: { key: string }[] }).questions) {
+      tally.all += 1;
+      if (shownCorrect(q.key).includes('a')) tally.a += 1;
+    }
+  }
+  assert.ok(tally.a / tally.all < 0.45, `A is juist in ${tally.a} van ${tally.all}`);
+});
+
+test('check_answer: foute volgorde in de sleutel, en een verwijzing naar een optie volgt de getoonde letter', async () => {
+  const q = content.practiceExams[0].questions[0];
+  assert.ok((await call(plain, 'check_answer', { key: `${q.key}~aabb`, answer: 'A' })).isError);
+  assert.ok((await call(plain, 'check_answer', { key: `${q.key}~abc`, answer: 'A' })).isError);
+
+  const pattern = /\boption ([A-F])\b/;
+  const ref = content.practiceExams.flatMap((b) => b.questions).find((x) => Object.values(x.explain).some((t) => pattern.test(t)));
+  if (ref) {
+    const order = ref.options.map((o) => o.id).reverse().join('');
+    const r = await call(plain, 'check_answer', { key: `${ref.key}~${order}`, answer: 'A' });
+    const letter = Object.values(ref.explain).find((t) => pattern.test(t))!.match(pattern)![1];
+    const now = 'ABCDEF'[order.indexOf(letter.toLowerCase())];
+    assert.match(r.text, new RegExp(`option ${now}\\b`), `option ${letter} wordt option ${now}`);
+  }
+});
+
+test('exclude werkt met en zonder de volgorde in de sleutel', async () => {
+  const bank = content.practiceExams.find((b) => b.code === 'AZ-900')!;
+  const keep = bank.questions[0].key;
+  const exclude = bank.questions.slice(1).map((q, i) => (i % 2 ? `${q.key}~${q.options.map((o) => o.id).join('')}` : q.key.toUpperCase()));
+  const r = await call(plain, 'practice_questions', { exam: 'AZ-900', count: 3, exclude });
+  const keys = (r.structuredContent as { questions: { key: string }[] }).questions.map((q) => q.key.split('~')[0]);
+  assert.deepEqual(keys, [keep]);
 });
 
 test('antwoorden lezen: letters, lijsten en geen woorden als "bad"', () => {

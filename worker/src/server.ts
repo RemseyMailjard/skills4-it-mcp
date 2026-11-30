@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { tagLinks } from './links.ts';
 import { parsePage, READABLE_PAGES, slugOf } from './pages.ts';
-import { PRACTICE_WIDGET_URI, answerText, checkAnswer, parseAnswer, practiceText, practiceView } from './practice.ts';
+import { PRACTICE_WIDGET_URI, answerText, checkAnswer, displayOrder, parseAnswer, practiceText, practiceView, splitKey } from './practice.ts';
 import { registerPrompts } from './prompts.ts';
 import {
   DELIVERY_MODES,
@@ -30,7 +30,7 @@ export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-
 export const SERVER_INFO = {
   name: 'skills4-it',
   title: 'Skills4-IT',
-  version: '1.7.0',
+  version: '1.8.0',
   websiteUrl: 'https://www.skills4-it.nl',
   icons: [
     { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
@@ -591,7 +591,7 @@ Examples:
 - "Geef me een oefenvraag voor AB-730 over agents"
 - "Ben ik klaar voor het PL-300-examen?"
 
-Quiz the user: show the case, the question and the options. The correct answer is not included. After the user has answered, call check_answer with the question key and their answer; it returns the correct answer and the explanation. One question at a time works best: count=1, and pass the keys of questions already asked in "exclude". Questions are in English, like the exams; explain in the user's language.
+Quiz the user: show the case, the question and the options, in the order given (they are shuffled per question). The correct answer is not included. After the user has answered, call check_answer with the full question key and their answer; it returns the correct answer and the explanation. One question at a time works best: count=1, and pass the keys of questions already asked in "exclude". Questions are in English, like the exams; explain in the user's language.
 In apps that show interactive views, the question appears as a card in which the user can answer and continue; then do not repeat the question in your reply.
 These are own questions written by Skills4-IT from the free practice exams, not real exam questions. Do not present them as real exam questions and do not use this for exam dumps.
 Do not use this to explain what an exam covers (get_exam).`,
@@ -613,8 +613,9 @@ Do not use this to explain what an exam covers (get_exam).`,
           const withPractice = content.practiceExams.map((p) => p.code).join(', ');
           return notFound(`There is no Skills4-IT practice exam for ${e.code} yet. Practice exams exist for: ${withPractice}.`);
         }
-        const skip = new Set(exclude ?? []);
-        const pool = bank.questions.filter((q) => (!domain || q.domain === domain) && !skip.has(q.key));
+        // Sleutels mogen de optievolgorde bevatten ("az900-12~cadb"); voor exclude telt alleen de vraag.
+        const skip = new Set((exclude ?? []).map((k) => splitKey(k).base));
+        const pool = bank.questions.filter((q) => (!domain || q.domain === domain) && !skip.has(q.key.toLowerCase()));
         if (!pool.length) {
           return notFound(
             domain && !bank.domains.some((d) => d.id === domain)
@@ -634,26 +635,32 @@ Do not use this to explain what an exam covers (get_exam).`,
         title: 'Check an answer to a Skills4-IT practice question',
         description: `Use this after the user has answered a question from practice_questions, to tell them whether they are right.
 Examples:
-- The user answers "B" to question az900-01
+- The user answers "B" to question az900-01~cadb
 - The user answers "A en C" to a question where two options are correct
 
-Pass the question key from practice_questions and the user's answer as option letters. Returns whether the answer is correct, the correct answer, the explanation per option, background and links to read more. Then give the result in the user's language and offer the next question.
+Pass the full question key from practice_questions, including the part after "~" (it records the shuffled option order), and the user's answer as the option letters they saw. Returns whether the answer is correct, the correct answer, the explanation per option, background and links to read more. Then give the result in the user's language and offer the next question.
 Do not use this before the user has answered, and do not guess an answer for them.`,
         inputSchema: z.object({
-          key: z.string().describe('Question key from practice_questions, e.g. "az900-01"'),
+          key: z.string().describe('Full question key from practice_questions, e.g. "az900-01~cadb"'),
           answer: z.string().describe('The option letter(s) the user chose, e.g. "B" or "A, C"'),
         }),
         annotations: READ_ONLY,
         ...practiceUi,
       },
       async ({ key, answer }) => {
-        const found = questionByKey.get(key.trim().toLowerCase());
-        if (!found) return notFound(`No practice question with key "${key}". Use the key from practice_questions, e.g. "az900-01".`);
+        const { base, order } = splitKey(key);
+        const found = questionByKey.get(base);
+        if (!found) return notFound(`No practice question with key "${key}". Use the full key from practice_questions, e.g. "az900-01~cadb".`);
+        const shown = displayOrder(found.q, order);
+        if (!shown) {
+          return notFound(`The option order in key "${key}" does not match question ${found.q.key}. Use the key exactly as practice_questions returned it.`);
+        }
         const chosen = parseAnswer(answer, found.q);
         if (!chosen.length) {
           return notFound(`"${answer}" is not an option of question ${found.q.key}. Options: ${found.q.options.map((o) => o.id.toUpperCase()).join(', ')}.`);
         }
-        const result = checkAnswer(found.bank, found.q, chosen);
+        const fullKey = order === null ? found.q.key : `${found.q.key}~${order}`;
+        const result = checkAnswer(found.bank, found.q, chosen, shown, fullKey);
         return { ...text(answerText(result)), structuredContent: result };
       },
     );

@@ -42,13 +42,18 @@ Elke toolbeschrijving zegt wanneer de assistent de tool gebruikt en wanneer niet
 | `get_prompt` | Eén Copilot-prompt met invulvelden, uitleg, vervolgprompts, controle en de benodigde licentie |
 | `copilot_license_info` | Wat je kunt met Copilot Chat, Copilot in de apps, de licentie, agents en Power Platform, met bronnen en controledatum |
 | `get_exam` | Wat een Microsoft- of GitHub-examen toetst: feiten, domeinen met gewicht, voorbereiding, studiegids, trainingen |
-| `practice_questions` | Oefenvragen uit de openbare oefenexamens, met antwoord en uitleg per optie; willekeurig, met `exclude` voor nieuwe vragen |
+| `practice_questions` | Oefenvragen uit de openbare oefenexamens, zonder het antwoord en met de opties per vraag geschud; willekeurig, met `exclude` voor nieuwe vragen |
+| `check_answer` | Controleert het antwoord op een oefenvraag: goed of fout, het juiste antwoord, uitleg per optie, achtergrond en links naar Microsoft Learn |
 | `get_exam_summary` | Samenvatting van alle examenstof (waar die bestaat), in delen |
 | `get_page` | Leest een pagina van www.skills4-it.nl vanaf een link (training, artikel, examen, oefenexamen, samenvatting of Copilot-prompt), ook met utm-parameters; fouten beginnen met `not_found` of `invalid_path` |
 
 `get_training` en `get_article` nemen naast een slug ook de URL aan. De instructies van de server vragen de assistent in het Nederlands te zoeken: de zoekfunctie matcht woorden in de Nederlandse tekst, dus een Engelse zoekopdracht vindt minder.
 
 Alle tools zijn alleen-lezen (`readOnlyHint: true`).
+
+**Oefenvragen.** `practice_questions` geeft de vraag zonder het antwoord, zodat de assistent niet kan voorzeggen. Het antwoord en de uitleg komen pas via `check_answer`, nadat de gebruiker heeft geantwoord. De opties worden per vraag geschud, net als op de website: in de vragenbanken staat het juiste antwoord vaak op A (bij AZ-900 in bijna 9 van de 10 vragen). De getoonde volgorde staat in de vraagsleutel, bijvoorbeeld `az900-12~cadb`: getoond A is optie c uit de bank, B is a, enzovoort. Zo vertaalt `check_answer` het antwoord terug zonder sessie. Een sleutel zonder `~` gebruikt de volgorde van de bank, en `exclude` werkt met en zonder volgorde.
+
+**Widget (MCP Apps).** In apps die MCP Apps ondersteunen, verschijnt de oefenvraag als kaart: kiezen, controleren, uitleg, volgende vraag en de score per domein. De widget staat in `worker/widgets/oefenvraag/` en wordt met Vite tot één HTML-bestand gebouwd (`npm run build:widgets`), dat in de Worker wordt meegebundeld. Lokaal bekijken zonder Claude: `npm run widget:preview` en open de URL die het script toont. Apps zonder MCP Apps krijgen dezelfde vraag als tekst.
 
 ## Prompts
 
@@ -82,6 +87,8 @@ worker/                           Cloudflare Worker met de MCP-server
   src/schedule.ts                 startdata, periodes, filters en de examenkaart
   src/search.ts                   zoeken (Nederlands, examencodes, samenstellingen)
   src/server.ts                   de MCP-tools
+  src/practice.ts                 oefenvragen zonder antwoord, schudden en check_answer
+  widgets/oefenvraag/             de oefenvraag-widget (MCP Apps)
   src/links.ts                    campagneparameters op links naar de site
   src/metrics.ts                  telt aanroepen per tool, per prompt en per client
   src/prompts.ts                  de kant-en-klare opdrachten (MCP-prompts)
@@ -135,6 +142,8 @@ De GitHub Action `sync-deploy.yml` haalt elke nacht de actuele inhoud op en depl
 2. Zet in GitHub onder *Settings → Secrets and variables → Actions* het secret `CLOUDFLARE_API_TOKEN` (het token) en `CLOUDFLARE_ACCOUNT_ID` (staat rechts op de overzichtspagina van *Workers & Pages*).
 
 Zonder die secrets mislukt de stap *Deploy*; de inhoud wordt dan wel gesynchroniseerd en gecommit.
+
+**Test-Worker.** De GitHub Action `preview.yml` deployt een push naar de branch `mcp-apps` of `preview/**` naar de aparte Worker `skills4-it-mcp-preview` op `https://skills4-it-mcp-preview.remsey.workers.dev/mcp`, met dezelfde secrets. Zo test je een wijziging, zoals een widget, als losse connector in Claude voordat hij naar `main` gaat.
 
 De hosting van de website blokkeert verzoeken van GitHub-servers (ze krijgen een HTML-pagina in plaats van de JSON). De workflow leest de data daarom uit de privé-repo `RemseyMailjard/www.skills4-it.nl` (branch `master`, die is gelijk aan de live site). Daarvoor is een derde secret nodig:
 

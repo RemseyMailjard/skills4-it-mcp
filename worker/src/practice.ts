@@ -45,19 +45,48 @@ export type AnswerView = {
 };
 
 const NOTE =
-  'Show the case, the question and the options only. The correct answer is not included: after the user has answered, call check_answer with the question key and their answer to get the correct answer and the explanation.';
+  'Show the case, the question and the options only, in the order given. The correct answer is not included: after the user has answered, call check_answer with the full question key (including the part after "~", which records the option order) and the letters the user chose, to get the correct answer and the explanation.';
 
 const domainLabel = (bank: PracticeExam, id: number) => bank.domains.find((d) => d.id === id)?.label ?? `Domain ${id}`;
 
-export function questionView(bank: PracticeExam, q: PracticeQuestion): QuestionView {
+// De opties worden per vraag geschud, net als op de website: in de vragenbank staat het juiste antwoord vaak
+// op A. De getoonde volgorde staat in de sleutel ("az900-12~cadb": getoond A is optie c uit de bank, B is a, ...),
+// zodat check_answer het antwoord zonder sessie terugvertaalt. Een sleutel zonder volgorde is de volgorde
+// van de bank.
+const LETTERS = 'abcdefghij';
+
+export function shuffleOrder(q: PracticeQuestion, random: () => number = Math.random): string[] {
+  const ids = q.options.map((o) => o.id.toLowerCase());
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids;
+}
+
+export function splitKey(key: string): { base: string; order: string | null } {
+  const [base, order] = key.trim().toLowerCase().split('~');
+  return { base, order: order ?? null };
+}
+
+// De bank-id's in getoonde volgorde, of null als de volgorde niet bij de vraag past.
+export function displayOrder(q: PracticeQuestion, order: string | null): string[] | null {
+  const ids = q.options.map((o) => o.id.toLowerCase());
+  if (order === null) return ids;
+  const list = [...order];
+  return list.length === ids.length && ids.every((id) => list.includes(id)) ? list : null;
+}
+
+export function questionView(bank: PracticeExam, q: PracticeQuestion, order: string[] = shuffleOrder(q)): QuestionView {
+  const byId = new Map(q.options.map((o) => [o.id.toLowerCase(), o]));
   return {
-    key: q.key,
+    key: `${q.key}~${order.join('')}`,
     domain: q.domain,
     domainLabel: domainLabel(bank, q.domain),
     stem: q.stem,
     prompt: q.prompt,
     selectCount: q.selectCount,
-    options: q.options.map((o) => ({ id: o.id, text: o.text })),
+    options: order.map((id, i) => ({ id: LETTERS[i], text: byId.get(id)!.text })),
   };
 }
 
@@ -111,26 +140,35 @@ export function parseAnswer(answer: string | string[], q: PracticeQuestion): str
   return [...new Set(picked)].sort();
 }
 
-export function checkAnswer(bank: PracticeExam, q: PracticeQuestion, chosen: string[]): AnswerView {
-  const correct = [...q.correct].map((c) => c.toLowerCase()).sort();
+// chosen: getoonde letters. order: de bank-id's in getoonde volgorde (displayOrder). Het resultaat gebruikt
+// de getoonde letters, ook in een uitleg die naar een optie verwijst ("like option A").
+export function checkAnswer(bank: PracticeExam, q: PracticeQuestion, chosen: string[], order: string[], key = q.key): AnswerView {
+  const shown = (bankId: string) => LETTERS[order.indexOf(bankId.toLowerCase())];
+  const relabel = (s: string) => s.replace(/\b(option|optie|answer|antwoord) ([A-J])\b/g, (m, word: string, l: string) =>
+    order.includes(l.toLowerCase()) ? `${word} ${shown(l).toUpperCase()}` : m);
+  const correct = q.correct.map(shown).sort();
   const pick = new Set(chosen);
+  const byId = new Map(q.options.map((o) => [o.id.toLowerCase(), o]));
   return {
     kind: 'answer',
-    key: q.key,
+    key,
     exam: bank.code,
     domain: q.domain,
     domainLabel: domainLabel(bank, q.domain),
     isCorrect: correct.length === chosen.length && correct.every((c) => pick.has(c)),
     chosen,
     correct,
-    options: q.options.map((o) => ({
-      id: o.id,
-      text: o.text,
-      correct: correct.includes(o.id.toLowerCase()),
-      chosen: pick.has(o.id.toLowerCase()),
-      explanation: q.explain[o.id] ?? '',
-    })),
-    rationale: q.rationale,
+    options: order.map((id, i) => {
+      const o = byId.get(id)!;
+      return {
+        id: LETTERS[i],
+        text: o.text,
+        correct: correct.includes(LETTERS[i]),
+        chosen: pick.has(LETTERS[i]),
+        explanation: relabel(q.explain[o.id] ?? ''),
+      };
+    }),
+    rationale: relabel(q.rationale),
     reading: q.reading,
     url: bank.url,
   };
