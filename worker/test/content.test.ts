@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { absolutize, connectorsMd, fillIns, htmlToMarkdown, promptsMd } from '../src/build-content.ts';
 import { tagLinks, withUtm } from '../src/links.ts';
-import { metricsFrom } from '../src/metrics.ts';
+import { metricsFrom, PROMPTS, TOOLS } from '../src/metrics.ts';
+import { copilotCoachText, examencoachText, leerplanText } from '../src/prompts.ts';
 import { index, normalize, search } from '../src/search.ts';
 import { splitParts } from '../src/server.ts';
 import type { Content } from '../src/types.ts';
@@ -224,4 +225,27 @@ test('samenvattingen: Markdown met absolute links en de controlevragen', () => {
     assert.ok(!/\]\(#/.test(s.markdown), 'relatief anker in ' + s.code);
   }
   assert.match(content.examSummaries.find((s) => s.code === 'AB-900')!.markdown, /\*\*Controleer jezelf\*\*/);
+});
+
+test('prompts: noemen alleen tools die bestaan en vullen de argumenten in', () => {
+  const texts = [
+    copilotCoachText({ taak: 'notulen van ons teamoverleg', rol: 'HR' }),
+    examencoachText({ examen: 'AZ-900', domein: '2', aantal: '50' }),
+    leerplanText({ onderwerp: 'Power BI' }),
+  ];
+  for (const t of texts) {
+    const named = t.match(/\b[a-z]+_[a-z_]+\b/g) ?? [];
+    for (const n of named) assert.ok(TOOLS.includes(n), 'onbekende tool in prompt: ' + n);
+  }
+  assert.match(texts[0], /notulen van ons teamoverleg/);
+  assert.match(texts[0], /Mijn Copilot-toegang: weet ik niet/);
+  assert.match(texts[1], /met 20 oefenvragen/, 'aantal wordt begrensd op 20');
+  assert.match(texts[1], /domain 2/);
+  assert.equal(PROMPTS.length, 3);
+});
+
+test('tellen: prompts/get telt alleen de naam van de prompt', () => {
+  const m = metricsFrom({ jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: 'examencoach', arguments: { examen: 'geheim' } } });
+  assert.deepEqual(m, [{ kind: 'prompt', name: 'examencoach' }]);
+  assert.deepEqual(metricsFrom({ method: 'prompts/get', params: { name: 'iets-anders' } }), [{ kind: 'prompt', name: 'unknown' }]);
 });

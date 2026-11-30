@@ -1,10 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { tagLinks } from './links.ts';
+import { registerPrompts } from './prompts.ts';
 import { index, normalize, search } from './search.ts';
 import type { Article, Content, CopilotPrompt, ExamInfo, Option, PracticeExam, PracticeQuestion, Training } from './types.ts';
 
-export const SERVER_INFO = { name: 'skills4-it', version: '1.4.0' };
+export const SERVER_INFO = { name: 'skills4-it', version: '1.5.0' };
 
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
@@ -428,6 +429,8 @@ export function createServerFactory(content: Content) {
         );
       },
     );
+
+    registerPrompts(server, content);
 
     return server;
   };

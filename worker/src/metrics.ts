@@ -1,6 +1,6 @@
-// Telt hoe vaak elke tool wordt aangeroepen en welke clients verbinden. Uit het JSON-RPC-bericht
-// komen alleen de methode, de toolnaam (uit een vaste lijst) en de naam van de client; nooit de
-// argumenten, dus nooit wat iemand zoekt of vraagt.
+// Telt hoe vaak elke tool en prompt wordt gebruikt en welke clients verbinden. Uit het JSON-RPC-bericht
+// komen alleen de methode, de naam van de tool of prompt (uit een vaste lijst) en de naam van de client;
+// nooit de argumenten, dus nooit wat iemand zoekt of vraagt.
 
 export const TOOLS = [
   'search_trainings',
@@ -16,7 +16,9 @@ export const TOOLS = [
   'get_exam_summary',
 ];
 
-export type Metric = { kind: 'tool' | 'initialize'; name: string };
+export const PROMPTS = ['copilot_coach', 'examencoach', 'leerplan'];
+
+export type Metric = { kind: 'tool' | 'prompt' | 'initialize'; name: string };
 
 // Clientnamen zoals "claude-ai" of "Claude Code"; alles daarbuiten wordt weggelaten of ingekort.
 const clientName = (name: unknown) =>
@@ -31,6 +33,10 @@ export function metricsFrom(body: unknown): Metric[] {
     if (method === 'tools/call') {
       const name = params?.name;
       out.push({ kind: 'tool', name: TOOLS.includes(name) ? name : 'unknown' });
+    } else if (method === 'prompts/get') {
+      // Alleen de naam van de prompt, nooit de ingevulde argumenten.
+      const name = params?.name;
+      out.push({ kind: 'prompt', name: PROMPTS.includes(name) ? name : 'unknown' });
     } else if (method === 'initialize') {
       out.push({ kind: 'initialize', name: clientName(params?.clientInfo?.name) });
     }
