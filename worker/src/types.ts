@@ -92,6 +92,62 @@ export type PromptLibrary = {
   prompts: CopilotPrompt[];
 };
 
+// Een Microsoft- of GitHub-examen zoals op /microsoft-examens/ en /github-examens/.
+export type ExamInfo = {
+  code: string;
+  name: string;
+  certification: string;
+  provider: string;
+  level: string;
+  skillsDate: string;
+  lastChecked: string;
+  intro: string;
+  about: string[];
+  facts: [string, string][];
+  domains: { name: string; weight: string; summary: string }[];
+  audience: string[];
+  preparation: { title: string; text: string; url: string }[];
+  studyGuideUrl: string;
+  certificationUrl: string;
+  trainings: string[];
+  relatedArticles: string[];
+  url: string;
+  practiceUrl?: string;
+  summaryUrl?: string;
+};
+
+export type PracticeQuestion = {
+  key: string;
+  domain: number;
+  stem: string;
+  prompt: string;
+  selectCount: number;
+  options: { id: string; text: string }[];
+  correct: string[];
+  explain: Record<string, string>;
+  rationale: string;
+  reading: { title: string; url: string }[];
+};
+
+// De openbare oefenvragen van een oefenexamen (/oefenexamens/<slug>/vragen.json op de site).
+export type PracticeExam = {
+  code: string;
+  title: string;
+  url: string;
+  reviewed: string;
+  domains: { id: number; label: string; weight: string }[];
+  questions: PracticeQuestion[];
+};
+
+export type ExamSummary = {
+  code: string;
+  title: string;
+  url: string;
+  examVersion: string;
+  reviewedAt: string;
+  markdown: string;
+};
+
 export type Content = {
   generatedAt: string;
   siteUrl: string;
@@ -100,4 +156,7 @@ export type Content = {
   trainings: Training[];
   articles: Article[];
   promptLibrary: PromptLibrary;
+  exams: ExamInfo[];
+  practiceExams: PracticeExam[];
+  examSummaries: ExamSummary[];
 };

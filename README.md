@@ -38,6 +38,9 @@ claude mcp add --transport http skills4-it https://www.skills4-it.nl/mcp
 | `search_prompts` | Zoekt Copilot-prompts uit de promptbibliotheek op app, rol, taak, licentie en niveau |
 | `get_prompt` | Eén Copilot-prompt met invulvelden, uitleg, vervolgprompts, controle en de benodigde licentie |
 | `copilot_license_info` | Wat je kunt met Copilot Chat, Copilot in de apps, de licentie, agents en Power Platform, met bronnen en controledatum |
+| `get_exam` | Wat een Microsoft- of GitHub-examen toetst: feiten, domeinen met gewicht, voorbereiding, studiegids, trainingen |
+| `practice_questions` | Oefenvragen uit de openbare oefenexamens, met antwoord en uitleg per optie; willekeurig, met `exclude` voor nieuwe vragen |
+| `get_exam_summary` | Samenvatting van alle examenstof (waar die bestaat), in delen |
 
 Alle tools zijn alleen-lezen (`readOnlyHint: true`).
 
@@ -47,6 +50,7 @@ Voorbeeldvragen:
 - "Hoe koppel ik HubSpot aan Copilot Cowork? Gebruik de kennisbank van Skills4-IT."
 - "Vergelijk de Power BI-trainingen van Skills4-IT op duur en prijs."
 - "Ik werk bij HR. Geef me een Copilot-prompt van Skills4-IT voor een vacaturetekst en zeg welke licentie ik nodig heb."
+- "Overhoor me met drie oefenvragen van Skills4-IT voor AZ-900."
 
 ## Opbouw
 

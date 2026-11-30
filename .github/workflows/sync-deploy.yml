@@ -46,6 +46,12 @@ jobs:
             kennisbank/data/artikelen.json
             data/promptbibliotheek.json
             data/promptbibliotheek-prompts.json
+            data/examens.json
+            data/github-examens.json
+            data/oefenexamens.json
+            data/samenvattingen.json
+            data/samenvattingen/*.json
+            oefenexamens/*/vragen.json
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:

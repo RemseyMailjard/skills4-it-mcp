@@ -10,7 +10,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildContent } from '../src/build-content.ts';
+import { buildContent, livePracticeSlugs, publishedSummarySlugs } from '../src/build-content.ts';
 
 const SITE = 'https://www.skills4-it.nl';
 const FILES = {
@@ -19,6 +19,10 @@ const FILES = {
   kennisbankIndex: 'data/kennisbank.json',
   promptbibliotheek: 'data/promptbibliotheek.json',
   promptbibliotheekPrompts: 'data/promptbibliotheek-prompts.json',
+  examens: 'data/examens.json',
+  githubExamens: 'data/github-examens.json',
+  oefenexamens: 'data/oefenexamens.json',
+  samenvattingen: 'data/samenvattingen.json',
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +56,11 @@ const raw = {};
 for (const [key, rel] of Object.entries(FILES)) {
   raw[key] = await load(rel);
 }
+// Per gepubliceerd oefenexamen de openbare vragen, per gepubliceerde samenvatting de inhoud.
+raw.oefenvragen = {};
+for (const slug of livePracticeSlugs(raw.oefenexamens)) raw.oefenvragen[slug] = await load(`oefenexamens/${slug}/vragen.json`);
+raw.samenvattingInhoud = {};
+for (const slug of publishedSummarySlugs(raw.samenvattingen)) raw.samenvattingInhoud[slug] = await load(`data/samenvattingen/${slug}.json`);
 
 const today = new Date().toISOString().slice(0, 10);
 const content = buildContent(raw, { siteUrl: SITE, today });
@@ -62,6 +71,7 @@ await writeFile(outFile, JSON.stringify(content));
 const kb = Buffer.byteLength(JSON.stringify(content)) / 1024;
 console.log(
   `Geschreven: ${content.trainings.length} trainingen, ${content.articles.length} artikelen, ` +
-    `${content.promptLibrary.prompts.length} Copilot-prompts, ` +
+    `${content.promptLibrary.prompts.length} Copilot-prompts, ${content.exams.length} examens, ` +
+    `${content.practiceExams.reduce((n, p) => n + p.questions.length, 0)} oefenvragen, ${content.examSummaries.length} samenvattingen, ` +
     `${kb.toFixed(0)} kB (${localDir ? 'lokaal' : SITE}).`,
 );

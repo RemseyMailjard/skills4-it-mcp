@@ -11,6 +11,9 @@ export const TOOLS = [
   'search_prompts',
   'get_prompt',
   'copilot_license_info',
+  'get_exam',
+  'practice_questions',
+  'get_exam_summary',
 ];
 
 export type Metric = { kind: 'tool' | 'initialize'; name: string };

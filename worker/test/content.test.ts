@@ -191,3 +191,37 @@ test('zoeken in prompts vindt een Outlook-samenvatting', () => {
   const idx = index(content.promptLibrary.prompts, (p) => [{ text: p.title + ' ' + p.app, weight: 1 }]);
   assert.ok(search(idx, 'e-mailthread samenvatten', 5).some((h) => h.item.id === 'outlook-thread-samenvatten'));
 });
+
+test('examens: Microsoft en GitHub, met URL, domeinen en oefenexamen waar dat bestaat', () => {
+  assert.ok(content.exams.length >= 20, 'te weinig examens: ' + content.exams.length);
+  const codes = content.exams.map((e) => e.code);
+  assert.equal(new Set(codes).size, codes.length, 'dubbele examencode');
+  assert.ok(codes.includes('AB-730') && codes.includes('GH-300'));
+  for (const e of content.exams) {
+    assert.ok(e.url.startsWith(SITE + '/microsoft-examens/') || e.url.startsWith(SITE + '/github-examens/'), e.url);
+    assert.ok(e.domains.length > 0, 'geen domeinen bij ' + e.code);
+  }
+  const ab730 = content.exams.find((e) => e.code === 'AB-730');
+  assert.ok(ab730?.practiceUrl?.startsWith(SITE + '/oefenexamens/'));
+});
+
+test('oefenvragen: elk antwoord bestaat als optie, elke vraag hoort bij een domein', () => {
+  assert.ok(content.practiceExams.length >= 20);
+  for (const bank of content.practiceExams) {
+    const domains = new Set(bank.domains.map((d) => d.id));
+    for (const q of bank.questions) {
+      const ids = new Set(q.options.map((o) => o.id));
+      assert.ok(q.correct.length > 0 && q.correct.every((c) => ids.has(c)), 'antwoord zonder optie in ' + q.key);
+      assert.ok(domains.has(q.domain), 'onbekend domein in ' + q.key);
+    }
+  }
+});
+
+test('samenvattingen: Markdown met absolute links en de controlevragen', () => {
+  assert.ok(content.examSummaries.length >= 2);
+  for (const s of content.examSummaries) {
+    assert.ok(s.markdown.length > 10000, s.code + ' te kort');
+    assert.ok(!/\]\(#/.test(s.markdown), 'relatief anker in ' + s.code);
+  }
+  assert.match(content.examSummaries.find((s) => s.code === 'AB-900')!.markdown, /\*\*Controleer jezelf\*\*/);
+});

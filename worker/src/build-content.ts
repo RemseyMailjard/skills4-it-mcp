@@ -1,7 +1,19 @@
 // Zet de ruwe JSON van de website om naar een compacte vorm voor de MCP-server.
 // Draait in het sync-script (Node), niet in de Worker.
 
-import type { Article, Category, Content, CopilotPrompt, Option, PromptLibrary, Training, TrainingEvent } from './types.ts';
+import type {
+  Article,
+  Category,
+  Content,
+  CopilotPrompt,
+  ExamInfo,
+  ExamSummary,
+  Option,
+  PracticeExam,
+  PromptLibrary,
+  Training,
+  TrainingEvent,
+} from './types.ts';
 
 type Raw = {
   trainingen: any;
@@ -9,6 +21,13 @@ type Raw = {
   kennisbankIndex: any;
   promptbibliotheek: any;
   promptbibliotheekPrompts: any;
+  examens: any;
+  githubExamens: any;
+  oefenexamens: any;
+  samenvattingen: any;
+  // Per slug: oefenexamens/<slug>/vragen.json en data/samenvattingen/<slug>.json.
+  oefenvragen: Record<string, any>;
+  samenvattingInhoud: Record<string, any>;
 };
 
 type Options = { siteUrl: string; today: string };
@@ -94,7 +113,103 @@ export function buildContent(raw: Raw, { siteUrl, today }: Options): Content {
     trainings,
     articles,
     promptLibrary: toPromptLibrary(raw.promptbibliotheek, raw.promptbibliotheekPrompts, siteUrl),
+    ...toExams(raw, siteUrl, trainings, indexUrls),
   };
+}
+
+// Sync: welke extra bestanden per oefenexamen en samenvatting nodig zijn (alleen gepubliceerde).
+export const livePracticeSlugs = (oefenexamens: any): string[] =>
+  (oefenexamens.exams ?? []).filter((x: any) => x.status === 'live').map((x: any) => x.slug);
+export const publishedSummarySlugs = (samenvattingen: any): string[] =>
+  (samenvattingen.summaries ?? []).filter((s: any) => s.status === 'published').map((s: any) => s.slug);
+
+const codeKey = (code: string) => String(code).toUpperCase().replace(/\s+/g, '');
+
+function toExams(raw: Raw, siteUrl: string, trainings: Training[], articleUrls: Map<string, string>) {
+  const practiceHub = raw.oefenexamens.hub.slug;
+  const practiceExams: PracticeExam[] = livePracticeSlugs(raw.oefenexamens)
+    .filter((slug) => raw.oefenvragen[slug])
+    .map((slug) => {
+      const bank = raw.oefenvragen[slug];
+      const info = raw.oefenexamens.exams.find((x: any) => x.slug === slug);
+      return {
+        code: codeKey(info.code),
+        title: bank.title ?? `${info.code} oefenexamen`,
+        url: `${siteUrl}/${practiceHub}/${slug}/`,
+        reviewed: bank.reviewed ?? info.lastReviewed ?? '',
+        domains: (bank.domains ?? []).map((d: any) => ({ id: Number(d.id), label: d.label ?? d.name, weight: d.weight ?? '' })),
+        questions: (bank.questions ?? []).map((q: any) => ({
+          key: q.key,
+          domain: Number(q.domain),
+          stem: q.stem ?? '',
+          prompt: q.prompt ?? '',
+          selectCount: q.selectCount ?? 1,
+          options: (q.options ?? []).map((o: any) => ({ id: o.id, text: o.text })),
+          correct: q.correct ?? [],
+          explain: q.explain ?? {},
+          rationale: q.rationale ?? '',
+          reading: (q.reading ?? []).map((r: any) => ({ title: r.title, url: r.url })),
+        })),
+      };
+    });
+
+  const summaryHub = raw.samenvattingen.hub.slug;
+  const examSummaries: ExamSummary[] = (raw.samenvattingen.summaries ?? [])
+    .filter((s: any) => s.status === 'published' && raw.samenvattingInhoud[s.slug])
+    .map((s: any) => {
+      const url = `${siteUrl}/${summaryHub}/${s.slug}/`;
+      return {
+        code: codeKey(s.code),
+        title: s.h1 ?? s.title,
+        url,
+        examVersion: s.examVersion ?? '',
+        reviewedAt: s.reviewedAt ?? '',
+        markdown: articleMarkdown(raw.samenvattingInhoud[s.slug].content, url, siteUrl),
+      };
+    });
+
+  const practiceByCode = new Map(practiceExams.map((p) => [p.code, p.url]));
+  const summaryByCode = new Map(examSummaries.map((s) => [s.code, s.url]));
+  const trainingSlug = (id: string) => trainings.find((t) => t.id === id || t.slug === id)?.slug;
+
+  const exams: ExamInfo[] = [];
+  for (const [data, provider] of [
+    [raw.examens, 'Microsoft'],
+    [raw.githubExamens, 'GitHub'],
+  ] as const) {
+    const hub = data.hub.slug;
+    // Zoals op de site: een examen met status "concept" heeft nog geen pagina.
+    for (const e of (data.exams ?? []).filter((x: any) => x.status !== 'concept')) {
+      const code = codeKey(e.code);
+      exams.push({
+        code,
+        name: e.name ?? '',
+        certification: e.certification ?? '',
+        provider: data.hub.provider ?? provider,
+        level: e.level ?? '',
+        skillsDate: e.skillsDate ?? '',
+        lastChecked: e.lastChecked ?? '',
+        intro: e.intro ?? '',
+        about: e.about ?? [],
+        facts: (e.facts ?? []).map((f: any) => [String(f[0]), String(f[1])] as [string, string]),
+        domains: (e.domains ?? []).map((d: any) => ({ name: d.name ?? '', weight: d.weight ?? '', summary: d.summary ?? '' })),
+        audience: e.audience ?? [],
+        preparation: (e.preparation ?? []).map((p: any) => ({
+          title: p.title ?? '',
+          text: p.text ?? '',
+          url: p.href ?? (p.article ? articleUrls.get(p.article) ?? `${siteUrl}/kennisbank/${p.article}/` : ''),
+        })),
+        studyGuideUrl: e.studyGuideUrl ?? '',
+        certificationUrl: e.certificationUrl ?? '',
+        trainings: (e.trainingIds ?? []).map(trainingSlug).filter(Boolean) as string[],
+        relatedArticles: e.relatedArticles ?? [],
+        url: `${siteUrl}/${hub}/${e.slug}/`,
+        ...(practiceByCode.has(code) ? { practiceUrl: practiceByCode.get(code) } : {}),
+        ...(summaryByCode.has(code) ? { summaryUrl: summaryByCode.get(code) } : {}),
+      });
+    }
+  }
+  return { exams, practiceExams, examSummaries };
 }
 
 // Invulvelden: {{Label|voorbeeld}} wordt [Label, bijv. voorbeeld], {{Label}} wordt [Label].
@@ -259,6 +374,8 @@ function blockToMarkdown(b: any, siteUrl: string): string {
       ].join('\n\n');
     case 'sources':
       return ['**Bronnen**', ...(b.items ?? []).map((s: any) => `- [${s.label}](${s.url})`)].join('\n');
+    case 'recall':
+      return [`**${b.title ?? 'Controleer jezelf'}**`, ...(b.items ?? []).map((q: any) => `- **${q.question}** ${q.answer}`)].join('\n');
     case 'readmore':
       return [
         b.heading ? `**${b.heading}**` : '',

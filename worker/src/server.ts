@@ -2,14 +2,15 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { tagLinks } from './links.ts';
 import { index, normalize, search } from './search.ts';
-import type { Article, Content, CopilotPrompt, Option, Training } from './types.ts';
+import type { Article, Content, CopilotPrompt, ExamInfo, Option, PracticeExam, PracticeQuestion, Training } from './types.ts';
 
-export const SERVER_INFO = { name: 'skills4-it', version: '1.3.0' };
+export const SERVER_INFO = { name: 'skills4-it', version: '1.4.0' };
 
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
 For Microsoft 365 Copilot work, search_prompts and get_prompt give ready-to-use Copilot prompts from the Skills4-IT prompt library, filtered by app, role and task, and copilot_license_info explains which Copilot licence a task needs. Keep the fill-in fields in square brackets and tell the user to replace them. Always mention the licence a prompt needs and the date the licence information was checked.
-All content is in Dutch. Answer in the user's language and translate when needed.
+For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives free practice questions to quiz the user (ask first, reveal the answer after the user answers), and get_exam_summary gives the Skills4-IT summary of all exam topics where one exists.
+All content is in Dutch, except the practice questions, which are in English like the exams. Answer in the user's language and translate when needed.
 Always cite the Skills4-IT page URL returned by a tool when you use its content. Prices are per participant and excluding VAT unless stated otherwise. Dates and prices can change: point people to the training page to book or to check availability. Do not invent trainings, dates or prices that the tools did not return.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -87,6 +88,18 @@ export function createServerFactory(content: Content) {
   const promptById = new Map(lib.prompts.map((p) => [p.id, p]));
   const ids = (list: Option[]) => list.map((o) => o.id) as [string, ...string[]];
   const licenseDate = `Licence information checked on Microsoft Learn on ${lib.checkedDate}.`;
+
+  // Examens: "AB-730", "ab730", "ab 730" of de slug van de examenpagina vinden hetzelfde examen.
+  const examKey = (s: string) => normalize(s.trim().replace(/\/$/, '').split('/').pop() ?? '').replace(/ /g, '');
+  const findExam = (input: string): ExamInfo | undefined => {
+    const key = examKey(input);
+    return content.exams.find((e) => examKey(e.code) === key || examKey(e.url) === key || key.startsWith(examKey(e.code)));
+  };
+  const practiceByCode = new Map(content.practiceExams.map((p) => [p.code, p]));
+  const summaryByCode = new Map(content.examSummaries.map((s) => [s.code, s]));
+  const examList = content.exams.map((e) => `${e.code} (${e.name})`).join(', ');
+  const unknownExam = (input: string) =>
+    notFound(`No exam "${input}" at Skills4-IT. Available exams: ${examList}.`);
 
   return function createServer() {
     const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
@@ -325,8 +338,160 @@ export function createServerFactory(content: Content) {
       },
     );
 
+    server.registerTool(
+      'get_exam',
+      {
+        title: 'Get a Microsoft or GitHub certification exam',
+        description: `Get what a Microsoft or GitHub certification exam covers, as described by Skills4-IT (Dutch): certification, level, passing score and other facts, the skills measured per domain with their weight, who it is for, how to prepare, the official study guide, matching Skills4-IT trainings and articles, and whether a free practice exam and summary exist. Exams: ${examList}.`,
+        inputSchema: z.object({
+          exam: z.string().describe('Exam code, e.g. "AB-730", "AZ-900", "GH-300"'),
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ exam }) => {
+        const e = findExam(exam);
+        return e ? text(examDetail(e)) : unknownExam(exam);
+      },
+    );
+
+    server.registerTool(
+      'practice_questions',
+      {
+        title: 'Get Skills4-IT practice exam questions',
+        description:
+          'Get practice questions for a Microsoft or GitHub exam from the free Skills4-IT practice exams: own questions written by Skills4-IT, not real exam questions. Each question comes with the correct answer, an explanation per option and further reading. Quiz the user: show the question and the options only, wait for their answer, then give the correct answer and the explanation. Pass the keys of questions already asked in "exclude" to get new ones. Questions are in English, like the exams.',
+        inputSchema: z.object({
+          exam: z.string().describe('Exam code, e.g. "AB-730", "AZ-900"'),
+          domain: z.number().int().min(1).max(9).optional().describe('Only questions from this exam domain (number, see get_exam or the list in the answer)'),
+          count: z.number().int().min(1).max(5).optional().describe('Number of questions (default 3, max 5)'),
+          exclude: z.array(z.string()).max(200).optional().describe('Keys of questions already asked'),
+        }),
+        // Willekeurige selectie: dezelfde aanroep geeft andere vragen.
+        annotations: { ...READ_ONLY, idempotentHint: false },
+      },
+      async ({ exam, domain, count, exclude }) => {
+        const e = findExam(exam);
+        const bank = e && practiceByCode.get(e.code);
+        if (!e) return unknownExam(exam);
+        if (!bank) {
+          const withPractice = content.practiceExams.map((p) => p.code).join(', ');
+          return notFound(`There is no Skills4-IT practice exam for ${e.code} yet. Practice exams exist for: ${withPractice}.`);
+        }
+        const skip = new Set(exclude ?? []);
+        const pool = bank.questions.filter((q) => (!domain || q.domain === domain) && !skip.has(q.key));
+        if (!pool.length) {
+          return notFound(
+            domain && !bank.domains.some((d) => d.id === domain)
+              ? `${bank.code} has no domain ${domain}. Domains: ${bank.domains.map((d) => `${d.id} (${d.label})`).join(', ')}.`
+              : `No more new practice questions${domain ? ` for domain ${domain}` : ''} of ${bank.code}. Clear "exclude" to start again, or practise on ${bank.url}`,
+          );
+        }
+        const picked = sample(pool, count ?? 3);
+        return text(practiceText(bank, picked, pool.length));
+      },
+    );
+
+    server.registerTool(
+      'get_exam_summary',
+      {
+        title: 'Get a Skills4-IT exam summary',
+        description: `Get the Skills4-IT summary of an exam (Dutch, with the English terms): every topic of the official study guide explained per domain. Long summaries are split into parts of ${PART_SIZE.toLocaleString('en')} characters; request the next part with "part". Summaries exist for: ${content.examSummaries.map((s) => s.code).join(', ')}.`,
+        inputSchema: z.object({
+          exam: z.string().describe('Exam code, e.g. "AZ-900"'),
+          part: z.number().int().min(1).optional().describe('Part number (default 1)'),
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ exam, part }) => {
+        const e = findExam(exam);
+        const s = e ? summaryByCode.get(e.code) : summaryByCode.get(examKey(exam).toUpperCase());
+        if (!s) {
+          return notFound(
+            `No Skills4-IT summary for ${e?.code ?? exam}. Summaries exist for: ${content.examSummaries.map((x) => x.code).join(', ')}.` +
+              (e ? ` Use get_exam for the skills measured${e.practiceUrl ? ' and practice_questions to practise' : ''}.` : ''),
+          );
+        }
+        const chunks = splitParts(s.markdown, PART_SIZE);
+        const p = Math.min(part ?? 1, chunks.length);
+        return text(
+          [
+            `# ${s.title}`,
+            `URL: ${s.url}`,
+            [s.examVersion ? `Study guide version: ${s.examVersion}` : '', s.reviewedAt ? `reviewed ${s.reviewedAt}` : ''].filter(Boolean).join(' · '),
+            chunks.length > 1 ? `Part ${p} of ${chunks.length}` : '',
+            '',
+            chunks[p - 1],
+            p < chunks.length ? `\n(Continued in part ${p + 1}: call get_exam_summary with part=${p + 1}.)` : '',
+          ]
+            .filter((x, i) => x || i === 4)
+            .join('\n'),
+        );
+      },
+    );
+
     return server;
   };
+
+  function sample<T>(items: T[], n: number): T[] {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, n);
+  }
+
+  function examDetail(e: ExamInfo): string {
+    const out = [`# ${e.code}: ${e.name}`, `URL: ${e.url}`, '', e.intro, ...e.about.map((a) => `\n${a}`)];
+    out.push('', '## Facts', `- **Provider:** ${e.provider}`, `- **Certification:** ${e.certification}`);
+    if (e.level && !e.facts.some(([k]) => /^(niveau|level)$/i.test(k))) out.push(`- **Level:** ${e.level}`);
+    out.push(...e.facts.filter(([k]) => !/^certificering$/i.test(k)).map(([k, v]) => `- **${k}:** ${v}`));
+    if (e.domains.length) {
+      out.push('', `## Skills measured${e.skillsDate ? ` (as of ${e.skillsDate})` : ''}`);
+      out.push(...e.domains.map((d, i) => `${i + 1}. **${d.name}** (${d.weight})${d.summary ? `: ${d.summary}` : ''}`));
+    }
+    if (e.audience.length) out.push('', '## Who it is for', ...e.audience.map((a) => `- ${a}`));
+    if (e.preparation.length) out.push('', '## How to prepare', ...e.preparation.map((p) => `- **${p.title}:** ${p.text}${p.url ? ` (${p.url})` : ''}`));
+    out.push('', '## Official sources');
+    if (e.studyGuideUrl) out.push(`- Study guide: ${e.studyGuideUrl}`);
+    if (e.certificationUrl) out.push(`- Certification: ${e.certificationUrl}`);
+    const free = [e.practiceUrl ? `- Free practice exam: ${e.practiceUrl} (or use practice_questions)` : '', e.summaryUrl ? `- Summary of all exam topics: ${e.summaryUrl} (or use get_exam_summary)` : ''].filter(Boolean);
+    if (free.length) out.push('', '## Free Skills4-IT practice material', ...free);
+    const trainings = e.trainings.map((s) => trainingBySlug.get(s)).filter((t): t is Training => !!t);
+    if (trainings.length) out.push('', '## Matching Skills4-IT trainings', ...trainings.map((t) => `- ${t.title} (slug: ${t.slug}): ${t.url}`));
+    const articles = e.relatedArticles.map((s) => articleBySlug.get(s)).filter((a): a is Article => !!a);
+    if (articles.length) out.push('', '## Related knowledge base articles', ...articles.map((a) => `- ${a.title} (slug: ${a.slug}): ${a.url}`));
+    if (e.lastChecked) out.push('', `Exam information last checked by Skills4-IT on ${e.lastChecked}. Microsoft and GitHub update exams regularly: check the official study guide.`);
+    return out.join('\n');
+  }
+
+  function practiceText(bank: PracticeExam, questions: PracticeQuestion[], available: number): string {
+    const domainLabel = (id: number) => bank.domains.find((d) => d.id === id)?.label ?? `Domain ${id}`;
+    const out = [
+      `# ${bank.title}: ${questions.length} practice question(s)`,
+      `Free practice exam: ${bank.url} · questions reviewed ${bank.reviewed}`,
+      `Domains: ${bank.domains.map((d) => `${d.id} ${d.label} (${d.weight})`).join('; ')}`,
+      `${available} matching question(s) available. Own questions by Skills4-IT, not real exam questions.`,
+      'Quiz mode: show each question with its options only. Reveal the answer and explanation after the user has answered.',
+    ];
+    for (const q of questions) {
+      out.push(
+        '',
+        `## Question ${q.key} · domain ${q.domain}: ${domainLabel(q.domain)}`,
+        q.stem,
+        '',
+        `**${q.prompt}**${q.selectCount > 1 ? ` (choose ${q.selectCount})` : ''}`,
+        ...q.options.map((o) => `- ${o.id.toUpperCase()}. ${o.text}`),
+        '',
+        `Answer (reveal after the user answers): ${q.correct.map((c) => c.toUpperCase()).join(', ')}`,
+        ...q.options.filter((o) => q.explain[o.id]).map((o) => `- ${o.id.toUpperCase()}: ${q.explain[o.id]}`),
+      );
+      if (q.rationale) out.push(`Background: ${q.rationale}`);
+      if (q.reading.length) out.push(`Read more: ${q.reading.map((r) => `${r.title} (${r.url})`).join('; ')}`);
+    }
+    out.push('', `Keys asked so far: ${questions.map((q) => q.key).join(', ')} (pass them in "exclude" for new questions).`);
+    return out.join('\n');
+  }
 
   function findTraining(input: string): Training | undefined {
     const key = input.trim().replace(/\/$/, '').split('/').pop() ?? '';
