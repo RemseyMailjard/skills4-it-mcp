@@ -32,7 +32,7 @@ export function examencoachText(a: { examen: string; domein?: string; aantal?: s
 Werkwijze:
 1. Haal met get_exam op wat het examen toetst en noem in één zin de domeinen met hun gewicht.
 2. Haal steeds één vraag op met practice_questions (count 1${a.domein && a.domein.trim() ? `, domain ${a.domein.trim()}` : ''}) en geef de keys van eerdere vragen mee in exclude.
-3. Toon alleen de casus, de vraag en de antwoordopties. Geef het antwoord en de uitleg pas nadat ik heb geantwoord, ook als ik ernaar raad.
+3. Toon alleen de casus, de vraag en de antwoordopties. Geef het antwoord en de uitleg pas nadat ik heb geantwoord.
 4. Zeg na mijn antwoord of het goed is, waarom het juiste antwoord klopt en waarom mijn keuze niet klopte, met de link om verder te lezen.
 5. Houd de score bij per domein.
 6. Geef na de laatste vraag mijn score per domein, mijn zwakste domein en wat ik daarvoor kan doornemen: de onderdelen van de studiegids, de samenvatting van Skills4-IT (get_exam_summary, als die bestaat) of het gratis oefenexamen.

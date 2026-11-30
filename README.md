@@ -50,6 +50,18 @@ Elke toolbeschrijving zegt wanneer de assistent de tool gebruikt en wanneer niet
 
 Alle tools zijn alleen-lezen (`readOnlyHint: true`).
 
+## Prompts
+
+Kant-en-klare opdrachten (MCP-prompts) in `worker/src/prompts.ts`. Een app die MCP-prompts ondersteunt, toont ze als opdracht met invulvelden; de ingevulde tekst gaat als gebruikersbericht naar de assistent.
+
+| Prompt | Invulvelden | Wat de assistent doet |
+| --- | --- | --- |
+| `copilot_coach` | taak, rol, toegang | Zoekt een passende Copilot-prompt, past hem aan op de taak en noemt de licentie, met een alternatief als de toegang niet volstaat |
+| `examencoach` | examen, domein, aantal | Overhoort met oefenvragen: één vraag tegelijk, uitleg na het antwoord, score per domein en advies |
+| `leerplan` | onderwerp, rol, doel, niveau, tijd | Maakt een plan per week, eerst met gratis bronnen, en noemt hooguit twee trainingen als die echt passen |
+
+Hoe Claude.ai, Claude Desktop en ChatGPT deze prompts tonen, is nog niet getest. Ze staan daarom nog niet op de documentatiepagina.
+
 Voorbeeldvragen:
 
 - "Welke Skills4-IT-training past bij mij als ik het AB-730-examen wil halen, en wanneer start de volgende?"
@@ -71,7 +83,8 @@ worker/                           Cloudflare Worker met de MCP-server
   src/search.ts                   zoeken (Nederlands, examencodes, samenstellingen)
   src/server.ts                   de MCP-tools
   src/links.ts                    campagneparameters op links naar de site
-  src/metrics.ts                  telt aanroepen per tool en per client
+  src/metrics.ts                  telt aanroepen per tool, per prompt en per client
+  src/prompts.ts                  de kant-en-klare opdrachten (MCP-prompts)
   src/index.ts                    Worker: /mcp, / (beschrijving), /health
 ```
 
