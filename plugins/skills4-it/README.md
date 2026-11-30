@@ -6,7 +6,7 @@ Volledige documentatie met alle stappen: https://www.skills4-it.nl/mcp-server/
 
 ## Wat de plugin bevat
 
-- **MCP-server** `skills4-it` op `https://www.skills4-it.nl/mcp` (Streamable HTTP, geen login, alleen-lezen), met de tools `search_trainings`, `get_training`, `search_knowledge_base`, `get_article`, `list_categories`, `search_prompts`, `get_prompt`, `copilot_license_info`, `get_exam`, `practice_questions` en `get_exam_summary`.
+- **MCP-server** `skills4-it` op `https://www.skills4-it.nl/mcp` (Streamable HTTP, geen login, alleen-lezen), met de tools `search_trainings`, `get_training`, `search_knowledge_base`, `get_article`, `list_categories`, `search_prompts`, `get_prompt`, `copilot_license_info`, `get_exam`, `practice_questions`, `get_exam_summary` en `get_page`.
 - **Skill** `skills4-it-advies`: zegt Claude hoe hij een trainingsadvies geeft. Eerst zoeken, dan één concreet advies met de bron erbij, en nooit een training, prijs of datum verzinnen.
 
 ## Installeren

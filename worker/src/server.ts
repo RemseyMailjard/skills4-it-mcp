@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { tagLinks } from './links.ts';
+import { parsePage, READABLE_PAGES, slugOf } from './pages.ts';
 import { registerPrompts } from './prompts.ts';
 import {
   DELIVERY_MODES,
@@ -19,9 +20,9 @@ import {
   type Window,
 } from './schedule.ts';
 import { index, normalize, search, tokenize } from './search.ts';
-import type { Article, Content, CopilotPrompt, ExamInfo, Option, PracticeExam, PracticeQuestion, Training } from './types.ts';
+import type { Article, Content, CopilotPrompt, ExamInfo, ExamSummary, Option, PracticeExam, PracticeQuestion, Training } from './types.ts';
 
-export const SERVER_INFO = { name: 'skills4-it', version: '1.6.0' };
+export const SERVER_INFO = { name: 'skills4-it', version: '1.7.0' };
 
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
@@ -30,6 +31,8 @@ For Microsoft and GitHub certification exams, get_exam explains what an exam cov
 For dates, upcoming_trainings lists the start dates in a period ("welke trainingen starten in januari?").
 Pick the one tool that fits the question best; each tool description says when to use it and when not to. Put periods, delivery mode, level and other filters in the parameters, not in the query text.
 All content is in Dutch, except the practice questions, which are in English like the exams. Answer in the user's language and translate when needed.
+Search matches words in the Dutch text, so search with Dutch terms even when the user writes in another language ("vergadering samenvatten", not "summarize meeting"). Keep product names and exam codes as they are. If a search finds little, try again with a Dutch synonym or a broader term.
+When the user gives a link to www.skills4-it.nl, read it with get_page.
 Answer briefly with what the user asked for; do not repeat everything a tool returned. Always cite the Skills4-IT page URL returned by a tool when you use its content. Prices are per participant and excluding VAT unless stated otherwise. Dates and prices can change: point people to the training page to book or to check availability. Do not invent trainings, dates or prices that the tools did not return.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -96,8 +99,11 @@ export function createServerFactory(content: Content) {
     { text: a.markdown, weight: 0.5 },
   ]);
 
-  const trainingBySlug = new Map(content.trainings.map((t) => [t.slug, t]));
-  const articleBySlug = new Map(content.articles.map((a) => [a.slug, a]));
+  // Ook op het laatste deel van de URL: een slug met een accent ("efficiënter") heeft een URL zonder.
+  const bySlugAndUrl = <T extends { slug: string; url: string }>(items: T[]) =>
+    new Map(items.flatMap((i) => [[slugOf(i.url), i] as const, [i.slug, i] as const]));
+  const trainingBySlug = bySlugAndUrl(content.trainings);
+  const articleBySlug = bySlugAndUrl(content.articles);
 
   // Copilot-promptbibliotheek. De vaste lijsten (app, rol, taak, licentie, niveau) worden enums in het
   // invoerschema, zodat de assistent geen filter kan verzinnen.
@@ -116,7 +122,7 @@ export function createServerFactory(content: Content) {
   const licenseDate = `Licence information checked on Microsoft Learn on ${lib.checkedDate}.`;
 
   // Examens: "AB-730", "ab730", "ab 730" of de slug van de examenpagina vinden hetzelfde examen.
-  const examKey = (s: string) => normalize(s.trim().replace(/\/$/, '').split('/').pop() ?? '').replace(/ /g, '');
+  const examKey = (s: string) => normalize(slugOf(s)).replace(/ /g, '');
   const findExam = (input: string): ExamInfo | undefined => {
     const key = examKey(input);
     return content.exams.find((e) => examKey(e.code) === key || examKey(e.url) === key || key.startsWith(examKey(e.code)));
@@ -295,7 +301,7 @@ Examples:
 Accepts the slug from search_trainings or upcoming_trainings, or an exam code such as "AB-730".
 Do not use this to find trainings on a topic (search_trainings) or dates in a period (upcoming_trainings).`,
         inputSchema: z.object({
-          slug: z.string().describe('Training slug (from search_trainings) or exam code'),
+          slug: z.string().describe('Training slug (from search_trainings), exam code or training URL'),
         }),
         annotations: READ_ONLY,
       },
@@ -374,13 +380,13 @@ Returns at most ${RESULTS} articles with slug, date, excerpt and URL (up to ${BR
         description: `Use this after search_knowledge_base when the answer needs the details of an article: the steps of a how-to, a comparison table, the examples. Returns the full text (Markdown) with URL, date and related trainings. Long articles are split into parts of ${PART_SIZE.toLocaleString('en')} characters; request the next part with "part" only when you need it.
 Do not use this to find articles: search_knowledge_base does that and its excerpt is often enough.`,
         inputSchema: z.object({
-          slug: z.string().describe('Article slug from search_knowledge_base'),
+          slug: z.string().describe('Article slug from search_knowledge_base, or the article URL'),
           part: z.number().int().min(1).optional().describe('Part number for long articles (default 1)'),
         }),
         annotations: READ_ONLY,
       },
       async ({ slug, part }) => {
-        const a = articleBySlug.get(slug.trim().replace(/\/$/, '').split('/').pop() ?? '');
+        const a = articleBySlug.get(slugOf(slug));
         if (!a) {
           const hits = search(articleIndex, slug.replace(/-/g, ' '), 5);
           return notFound(
@@ -622,21 +628,65 @@ Do not use this for quick exam facts such as domains and passing score (get_exam
               (e ? ` Use get_exam for the skills measured${e.practiceUrl ? ' and practice_questions to practise' : ''}.` : ''),
           );
         }
-        const chunks = splitParts(s.markdown, PART_SIZE);
-        const p = Math.min(part ?? 1, chunks.length);
-        return text(
-          [
-            `# ${s.title}`,
-            `URL: ${s.url}`,
-            [s.examVersion ? `Study guide version: ${s.examVersion}` : '', s.reviewedAt ? `reviewed ${s.reviewedAt}` : ''].filter(Boolean).join(' · '),
-            chunks.length > 1 ? `Part ${p} of ${chunks.length}` : '',
-            '',
-            chunks[p - 1],
-            p < chunks.length ? `\n(Continued in part ${p + 1}: call get_exam_summary with part=${p + 1}.)` : '',
-          ]
-            .filter((x, i) => x || i === 4)
-            .join('\n'),
-        );
+        return text(summaryText(s, part ?? 1));
+      },
+    );
+
+    server.registerTool(
+      'get_page',
+      {
+        title: 'Read a Skills4-IT page from its link',
+        description: `Use this when the user gives a link to www.skills4-it.nl ("leg deze pagina uit: https://www.skills4-it.nl/kennisbank/…", "wat staat er op /trainingen/claude-code/?"), or to open a URL from an earlier answer (tracking parameters are fine). Works for trainings, knowledge base articles, exam pages, free practice exams, exam summaries and Copilot prompts, and returns the same content as get_training, get_article, get_exam, get_exam_summary or get_prompt. Errors start with "not_found" (no such page) or "invalid_path" (not a page this server reads).
+Do not use this without a link: search with search_trainings or search_knowledge_base instead. Other pages (home, solutions, contact) and other websites cannot be read.`,
+        inputSchema: z.object({
+          url: z
+            .string()
+            .describe('URL or path on www.skills4-it.nl, e.g. "https://www.skills4-it.nl/kennisbank/mcp-vs-api-verschil/" or "/trainingen/claude-code/"'),
+          part: z.number().int().min(1).optional().describe('Part number for long articles and summaries (default 1)'),
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ url, part }) => {
+        const page = parsePage(url);
+        const missing = (what: string) =>
+          notFound(`not_found: there is no ${what} "${'key' in page ? page.key : url}" on www.skills4-it.nl. Check the link, or search first and use a result's URL.`);
+        switch (page.kind) {
+          case 'foreign':
+            return notFound(`invalid_path: ${page.host} is not www.skills4-it.nl. This server only reads Skills4-IT pages: ${READABLE_PAGES}.`);
+          case 'other':
+            return notFound(
+              `invalid_path: "${page.path}" is not a page this server can read. Readable: ${READABLE_PAGES}. For anything else, use search_trainings or search_knowledge_base.`,
+            );
+          case 'training': {
+            const t = findTraining(page.key);
+            return t ? text(trainingDetail(t)) : missing('training');
+          }
+          case 'article': {
+            const a = articleBySlug.get(page.key);
+            return a ? text(articleDetail(a, part ?? 1)) : missing('knowledge base article');
+          }
+          case 'exam': {
+            const e = findExam(page.key);
+            return e ? text(examDetail(e)) : missing('exam page');
+          }
+          case 'practice': {
+            const e = findExam(page.key);
+            const bank = e && practiceByCode.get(e.code);
+            if (!e || !bank) return missing('practice exam');
+            return text(
+              `This is the free Skills4-IT practice exam for ${e.code} (${bank.url}). To quiz the user, call practice_questions with exam="${e.code}".\n\n${examDetail(e)}`,
+            );
+          }
+          case 'summary': {
+            const e = findExam(page.key);
+            const s = e ? summaryByCode.get(e.code) : summaryByCode.get(examKey(page.key).toUpperCase());
+            return s ? text(summaryText(s, part ?? 1)) : missing('exam summary');
+          }
+          case 'prompt': {
+            const p = promptById.get(page.key);
+            return p ? text(promptDetail(p)) : missing('Copilot prompt');
+          }
+        }
       },
     );
 
@@ -644,6 +694,22 @@ Do not use this for quick exam facts such as domains and passing score (get_exam
 
     return server;
   };
+
+  function summaryText(s: ExamSummary, part: number): string {
+    const chunks = splitParts(s.markdown, PART_SIZE);
+    const p = Math.min(part, chunks.length);
+    return [
+      `# ${s.title}`,
+      `URL: ${s.url}`,
+      [s.examVersion ? `Study guide version: ${s.examVersion}` : '', s.reviewedAt ? `reviewed ${s.reviewedAt}` : ''].filter(Boolean).join(' · '),
+      chunks.length > 1 ? `Part ${p} of ${chunks.length}` : '',
+      '',
+      chunks[p - 1],
+      p < chunks.length ? `\n(Continued in part ${p + 1}: call get_exam_summary with part=${p + 1}.)` : '',
+    ]
+      .filter((x, i) => x || i === 4)
+      .join('\n');
+  }
 
   function sample<T>(items: T[], n: number): T[] {
     const copy = [...items];
@@ -707,7 +773,7 @@ Do not use this for quick exam facts such as domains and passing score (get_exam
   }
 
   function findTraining(input: string): Training | undefined {
-    const key = input.trim().replace(/\/$/, '').split('/').pop() ?? '';
+    const key = slugOf(input);
     const direct = trainingBySlug.get(key) ?? content.trainings.find((t) => t.id === key);
     if (direct) return direct;
     const code = normalize(key).replace(/ /g, '');

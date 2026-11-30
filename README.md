@@ -44,6 +44,9 @@ Elke toolbeschrijving zegt wanneer de assistent de tool gebruikt en wanneer niet
 | `get_exam` | Wat een Microsoft- of GitHub-examen toetst: feiten, domeinen met gewicht, voorbereiding, studiegids, trainingen |
 | `practice_questions` | Oefenvragen uit de openbare oefenexamens, met antwoord en uitleg per optie; willekeurig, met `exclude` voor nieuwe vragen |
 | `get_exam_summary` | Samenvatting van alle examenstof (waar die bestaat), in delen |
+| `get_page` | Leest een pagina van www.skills4-it.nl vanaf een link (training, artikel, examen, oefenexamen, samenvatting of Copilot-prompt), ook met utm-parameters; fouten beginnen met `not_found` of `invalid_path` |
+
+`get_training` en `get_article` nemen naast een slug ook de URL aan. De instructies van de server vragen de assistent in het Nederlands te zoeken: de zoekfunctie matcht woorden in de Nederlandse tekst, dus een Engelse zoekopdracht vindt minder.
 
 Alle tools zijn alleen-lezen (`readOnlyHint: true`).
 

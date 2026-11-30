@@ -15,6 +15,7 @@ export const TOOLS = [
   'get_exam',
   'practice_questions',
   'get_exam_summary',
+  'get_page',
 ];
 
 export const PROMPTS = ['copilot_coach', 'examencoach', 'leerplan'];
