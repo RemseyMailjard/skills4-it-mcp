@@ -1,6 +1,6 @@
 {
   "name": "skills4-it",
-  "description": "Plugins van Skills4-IT voor Claude Code: trainingen en kennisbank van www.skills4-it.nl.",
+  "description": "Skills4-IT plugins for Claude: Microsoft exam practice, Copilot prompts and IT trainings from www.skills4-it.nl.",
   "owner": {
     "name": "Skills4-IT",
     "url": "https://www.skills4-it.nl"
@@ -9,9 +9,9 @@
     {
       "name": "skills4-it",
       "source": "./plugins/skills4-it",
-      "description": "Doorzoek de trainingen en de kennisbank van Skills4-IT vanuit Claude: programma, prijzen, startdata en artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform.",
+      "description": "Practice for Microsoft and GitHub exams (AZ-900, AB-730, PL-300 and more) with quiz questions and explanations, get ready-to-use Copilot prompts with the licence each one needs, and find Skills4-IT trainings and dates in the Netherlands. Free, no sign-in, read-only.",
       "category": "learning",
-      "tags": ["microsoft", "copilot", "training", "certification", "dutch"]
+      "tags": ["microsoft", "copilot", "copilot-prompts", "exam-prep", "practice-questions", "certification", "azure", "power-bi", "training", "netherlands"]
     }
   ]
 }

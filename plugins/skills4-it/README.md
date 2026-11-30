@@ -1,6 +1,6 @@
 # Skills4-IT plugin voor Claude Code
 
-Met deze plugin zoekt Claude in de trainingen en de kennisbank van [Skills4-IT](https://www.skills4-it.nl), een Nederlandse IT-opleider. Claude vindt zo trainingen (programma, prijs, startdata) en praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform, en noemt altijd de pagina waar het antwoord vandaan komt.
+Met deze plugin oefent Claude met je voor Microsoft- en GitHub-examens (AZ-900, AB-730, PL-300 en meer), geeft hij kant-en-klare Copilot-prompts met de licentie die ze nodig hebben, en vindt hij trainingen (programma, prijs, startdata) en praktische artikelen van [Skills4-IT](https://www.skills4-it.nl), een Nederlandse IT-opleider. Claude noemt altijd de pagina waar het antwoord vandaan komt. Gratis, zonder login en alleen-lezen.
 
 Volledige documentatie met alle stappen: https://www.skills4-it.nl/mcp-server/
 

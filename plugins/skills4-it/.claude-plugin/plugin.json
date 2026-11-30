@@ -1,8 +1,8 @@
 {
   "name": "skills4-it",
-  "displayName": "Skills4-IT",
-  "version": "1.8.0",
-  "description": "Doorzoek de trainingen en de kennisbank van Skills4-IT: programma, prijzen, startdata en praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform.",
+  "displayName": "Skills4-IT: Microsoft exams & Copilot",
+  "version": "1.8.1",
+  "description": "Practice for Microsoft and GitHub exams (AZ-900, AB-730, PL-300 and more) with quiz questions and explanations, get ready-to-use Copilot prompts with the licence each one needs, and find Skills4-IT trainings and dates in the Netherlands. Free, no sign-in, read-only.",
   "author": {
     "name": "Skills4-IT",
     "url": "https://www.skills4-it.nl"
@@ -16,7 +16,14 @@
     "skills4-it",
     "microsoft",
     "copilot",
+    "copilot-prompts",
+    "exam-prep",
+    "practice-questions",
+    "certification",
+    "azure",
+    "power-bi",
     "training",
+    "netherlands",
     "kennisbank",
     "certificering"
   ],
