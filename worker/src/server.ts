@@ -4,7 +4,7 @@ import { tagLinks } from './links.ts';
 import { index, normalize, search } from './search.ts';
 import type { Article, Content, Training } from './types.ts';
 
-export const SERVER_INFO = { name: 'skills4-it', version: '1.2.0' };
+export const SERVER_INFO = { name: 'skills4-it', version: '1.2.1' };
 
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
@@ -16,6 +16,8 @@ const PART_SIZE = 30_000;
 
 // Elke link naar de website krijgt utm_source=ai-assistant&utm_medium=mcp (zie links.ts).
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: tagLinks(t) }] });
+// Een onbekende slug is een fout van de aanroep: isError laat de assistent dat zien, met suggesties om verder te gaan.
+const notFound = (t: string) => ({ ...text(t), isError: true });
 
 // Knipt Markdown in delen van maximaal `size` tekens, op alinea-grenzen buiten codeblokken.
 export function splitParts(md: string, size: number): string[] {
@@ -77,9 +79,12 @@ export function createServerFactory(content: Content) {
       {
         title: 'Search Skills4-IT trainings',
         description:
-          'Search the Skills4-IT training catalogue (Dutch). Matches title, exam code (e.g. "AB-730", "PL-300"), topic, learning outcomes and programme. Returns title, slug, level, duration, delivery modes, price, next start date and URL. Use get_training with the slug for the full programme. An empty query lists trainings.',
+          'Search the Skills4-IT training catalogue (Dutch). Matches title, exam code (e.g. "AB-730", "PL-300"), topic, learning outcomes and programme. Returns title, slug, level, duration, delivery modes, price, next start date and URL. Use get_training with the slug for the full programme. Leave query empty to list trainings.',
         inputSchema: z.object({
-          query: z.string().describe('Search terms or exam code, e.g. "copilot agents", "power bi", "AZ-900"'),
+          query: z
+            .string()
+            .default('')
+            .describe('Search terms or exam code, e.g. "copilot agents", "power bi", "AZ-900". Empty lists trainings.'),
           category: z
             .string()
             .optional()
@@ -101,7 +106,7 @@ export function createServerFactory(content: Content) {
           );
         }
         return text(
-          `${hits.length} training(s) for "${query}":\n\n` + hits.map(({ item }) => trainingSummary(item)).join('\n\n'),
+          `${hits.length} training(s)${query ? ` for "${query}"` : ''}:\n\n` + hits.map(({ item }) => trainingSummary(item)).join('\n\n'),
         );
       },
     );
@@ -121,7 +126,7 @@ export function createServerFactory(content: Content) {
         const t = findTraining(slug);
         if (!t) {
           const hits = search(trainingIndex, slug, 5);
-          return text(
+          return notFound(
             `No training with slug "${slug}".` +
               (hits.length ? ` Did you mean:\n${hits.map((h) => `- ${h.item.title} (slug: ${h.item.slug})`).join('\n')}` : ''),
           );
@@ -169,7 +174,7 @@ export function createServerFactory(content: Content) {
         const a = articleBySlug.get(slug.trim().replace(/\/$/, '').split('/').pop() ?? '');
         if (!a) {
           const hits = search(articleIndex, slug.replace(/-/g, ' '), 5);
-          return text(
+          return notFound(
             `No article with slug "${slug}".` +
               (hits.length ? ` Did you mean:\n${hits.map((h) => `- ${h.item.title} (slug: ${h.item.slug})`).join('\n')}` : ''),
           );

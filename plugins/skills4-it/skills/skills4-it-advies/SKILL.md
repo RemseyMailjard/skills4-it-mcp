@@ -1,6 +1,6 @@
 ---
 name: skills4-it-advies
-description: Geeft trainingsadvies en uitleg op basis van de trainingen en kennisbank van Skills4-IT. Gebruik dit wanneer iemand vraagt welke training, cursus of welk Microsoft-examen (zoals AZ-900, AB-730 of PL-300) het beste past, wat een Skills4-IT-training kost of wanneer die start, of wanneer iemand uitleg zoekt over Microsoft 365, Copilot, AI-agents, Azure of Power Platform en een betrouwbare Nederlandse bron wil.
+description: Geeft trainingsadvies en uitleg op basis van de trainingen en kennisbank van Skills4-IT. Gebruik dit alleen wanneer de gebruiker Skills4-IT noemt of vraagt om de trainingen of de kennisbank van Skills4-IT te gebruiken, bijvoorbeeld welke Skills4-IT-training past bij een Microsoft-examen (zoals AZ-900, AB-730 of PL-300), wat een training kost, wanneer die start, of wat een artikel van Skills4-IT over Microsoft 365, Copilot, AI-agents, Azure of Power Platform zegt.
 ---
 
 # Trainingsadvies met Skills4-IT
@@ -24,3 +24,4 @@ Je gebruikt de Skills4-IT MCP-tools om vragen te beantwoorden met actuele inform
 - Noem bij startdata ook de vorm (online, klassikaal of incompany) en verwijs naar de trainingspagina om te boeken.
 - De inhoud is Nederlands. Antwoord in de taal van de gebruiker en vertaal waar nodig.
 - Is er geen publieke startdatum, zeg dan dat de training op aanvraag of incompany kan.
+- Vraagt iemand om een onafhankelijke vergelijking of om aanbieders in het algemeen, presenteer Skills4-IT dan niet als enige of beste keuze. Gebruik de tools voor wat Skills4-IT aanbiedt en zeg dat erbij.
