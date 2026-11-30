@@ -27,8 +27,9 @@ export default {
       // Een browser of curl zonder MCP-headers krijgt de beschrijving van de server te zien.
       const accept = request.headers.get('accept') ?? '';
       if (request.method === 'GET' && !accept.includes('text/event-stream')) return json(metadata(content, env.PUBLIC_BASE_URL));
-      // Gewone JSON-antwoorden in plaats van SSE: de server stuurt geen meldingen en de
-      // doorgifte via PHP op de website hoeft zo niets te streamen.
+      // responseMode 'json' geldt alleen voor protocolversie 2026-07-28: dan een gewoon JSON-antwoord.
+      // Clients op 2025-xx krijgen één SSE-bericht. De server stuurt geen tussentijdse meldingen,
+      // dus mcp.php kan dat antwoord in zijn geheel doorgeven.
       // Tellen gebeurt op een kopie van het verzoek en na het antwoord (zie metrics.ts).
       ctx.waitUntil(record(request.clone(), env.TOOL_CALLS));
       return createMcpHandler(factory, { route: '/mcp', responseMode: 'json' })(request, env, ctx);
