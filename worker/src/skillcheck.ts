@@ -1,6 +1,6 @@
 // Skills Check: een gebalanceerde set oefenvragen over alle examendomeinen, en daarna een scoreprofiel per
 // domein met niveau, advies, leesbronnen en de volgende stap. Zelfde vragenbanken, verdeling en niveaus als
-// /skill-check/<examen>/ op de website (js/skill-check-model.js), maar in de chat korter te kiezen.
+// /skills-check/<examen>/ op de website (js/skill-check-model.js), maar in de chat korter te kiezen.
 // De server houdt niets bij: de set gaat als sleutels mee naar de widget of het model, en skills_check_score
 // krijgt de sleutels en antwoorden terug. Het juiste antwoord zit nooit in de set.
 
@@ -93,8 +93,8 @@ export function pickCheck(bank: PracticeExam, length: Length, random: () => numb
   return bank.domains.flatMap((d) => shuffled(byDomain.get(d.id) ?? [], random).slice(0, take[d.id] ?? 0));
 }
 
-// De Skills Check op de website staat naast het oefenexamen: /oefenexamens/az-900/ → /skill-check/az-900/.
-export const fullCheckUrl = (bank: PracticeExam) => bank.url.replace('/oefenexamens/', '/skill-check/');
+// De Skills Check op de website staat naast het oefenexamen: /oefenexamens/az-900/ → /skills-check/az-900/.
+export const fullCheckUrl = (bank: PracticeExam) => bank.url.replace('/oefenexamens/', '/skills-check/');
 
 // ---------- de set ----------
 

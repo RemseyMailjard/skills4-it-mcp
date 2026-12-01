@@ -100,7 +100,7 @@ test('skills_check: kort is standaard, volledig is langer, en het antwoord zit e
   assert.equal(short.view.exam, 'AZ-900');
   assert.equal(short.view.length, 'short');
   assert.equal(short.view.questions.length, 10);
-  assert.equal(short.view.fullCheckUrl, 'https://www.skills4-it.nl/skill-check/az-900/');
+  assert.equal(short.view.fullCheckUrl, 'https://www.skills4-it.nl/skills-check/az-900/');
   const full = await start('AZ-900', 'full');
   assert.equal(full.view.questions.length, 20);
   const json = JSON.stringify(full.res);
