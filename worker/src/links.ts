@@ -22,6 +22,19 @@ export function withUtm(href: string): string {
   return url.toString();
 }
 
+/**
+ * Zelfde campagne voor de gestructureerde uitvoer (structuredContent) die de widgets tonen: elke tekst in het
+ * object krijgt tagLinks, zodat ook een klik op een knop in een widget in GA4 als ai-assistant / mcp telt.
+ */
+export function tagDeep<T>(value: T): T {
+  if (typeof value === 'string') return tagLinks(value) as T;
+  if (Array.isArray(value)) return value.map((v) => tagDeep(v)) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, tagDeep(v)])) as T;
+  }
+  return value;
+}
+
 export function tagLinks(text: string): string {
   return text.replace(SITE_LINK, (match) => {
     const tail = match.match(TRAILING)?.[0] ?? '';

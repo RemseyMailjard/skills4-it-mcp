@@ -1,7 +1,7 @@
 import { RESOURCE_MIME_TYPE, RESOURCE_URI_META_KEY, registerAppResource } from '@modelcontextprotocol/ext-apps/server';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { tagLinks } from './links.ts';
+import { tagDeep, tagLinks } from './links.ts';
 import { parsePage, READABLE_PAGES, slugOf } from './pages.ts';
 import { PRACTICE_WIDGET_URI, answerText, checkAnswer, displayOrder, parseAnswer, practiceText, practiceView, splitKey } from './practice.ts';
 import { PARAMS, type Param, type PathInput, adviceText, advise, choicesText, questionFor, readInput } from './learningpath.ts';
@@ -33,7 +33,7 @@ export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-
 export const SERVER_INFO = {
   name: 'skills4-it',
   title: 'Skills4-IT',
-  version: '1.11.0',
+  version: '1.11.1',
   websiteUrl: 'https://www.skills4-it.nl',
   icons: [
     { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
@@ -644,7 +644,7 @@ Do not use this to explain what an exam covers (get_exam).`,
         }
         const picked = sample(pool, count ?? 3);
         const view = practiceView(bank, picked, pool.length, domain);
-        return { ...text(practiceText(view)), structuredContent: view };
+        return { ...text(practiceText(view)), structuredContent: tagDeep(view) };
       },
     );
 
@@ -680,7 +680,7 @@ Do not use this before the user has answered, and do not guess an answer for the
         }
         const fullKey = order === null ? found.q.key : `${found.q.key}~${order}`;
         const result = checkAnswer(found.bank, found.q, chosen, shown, fullKey);
-        return { ...text(answerText(result)), structuredContent: result };
+        return { ...text(answerText(result)), structuredContent: tagDeep(result) };
       },
     );
 
@@ -713,7 +713,7 @@ Do not use this for practising with feedback after every question (practice_ques
           return notFound(`There is no Skills4-IT Skills Check for ${e.code} yet. Skills Checks exist for: ${content.practiceExams.map((p) => p.code).join(', ')}.`);
         }
         const view = skillCheckView(bank, pickCheck(bank, length ?? 'short'), length ?? 'short');
-        return { ...text(skillCheckText(view)), structuredContent: view };
+        return { ...text(skillCheckText(view)), structuredContent: tagDeep(view) };
       },
     );
 
@@ -740,7 +740,7 @@ Do not use this before the user has answered, do not answer for the user, and no
         const info = examByCode.get(read.bank.code);
         const training = info?.trainings.map((slug) => trainingBySlug.get(slug)).find(Boolean);
         const view = profile(read.bank, read.items, { examUrl: info?.url, voucherUrl: info?.voucherUrl, training });
-        return { ...text(profileText(view)), structuredContent: view };
+        return { ...text(profileText(view)), structuredContent: tagDeep(view) };
       },
     );
 

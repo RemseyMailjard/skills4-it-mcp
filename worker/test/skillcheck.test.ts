@@ -101,7 +101,7 @@ test('skills_check: kort is standaard, volledig is langer, en het antwoord zit e
   assert.equal(short.view.exam, 'AZ-900');
   assert.equal(short.view.length, 'short');
   assert.equal(short.view.questions.length, 10);
-  assert.equal(short.view.fullCheckUrl, 'https://www.skills4-it.nl/skills-check/az-900/');
+  assert.equal(short.view.fullCheckUrl, 'https://www.skills4-it.nl/skills-check/az-900/?utm_source=ai-assistant&utm_medium=mcp');
   const full = await start('AZ-900', 'full');
   assert.equal(full.view.questions.length, 20);
   const json = JSON.stringify(full.res);
@@ -194,4 +194,15 @@ test('met widget: beide tools tonen de Skills Check-widget, zonder widget geen k
   assert.match((res.contents[0] as { text: string }).text, /skill-check-widget/);
   const plainTools = await plain.listTools();
   assert.ok(!plainTools.tools.find((x) => x.name === 'skills_check')!._meta);
+});
+
+test('widgetdata: elke link naar de site heeft de campagne, zodat een klik in de widget in GA4 telt', async () => {
+  const { view: set } = await start('AZ-900');
+  const keys = set.questions.map((q) => q.key);
+  const { view } = await score(keys, keys.map(rightLetters));
+  const siteLinks = JSON.stringify(view).match(/https:\/\/www\.skills4-it\.nl[^"\s]*/g) ?? [];
+  assert.ok(siteLinks.length >= 3, 'stappen, oefenexamen en volledige check');
+  for (const link of siteLinks) assert.match(link, /utm_source=ai-assistant&utm_medium=mcp/, link);
+  // De sleutels blijven ongewijzigd: de widget stuurt ze terug naar skills_check_score.
+  assert.deepEqual(set.questions.map((q) => q.key), keys);
 });
