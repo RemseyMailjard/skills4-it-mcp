@@ -31,7 +31,7 @@ export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-
 export const SERVER_INFO = {
   name: 'skills4-it',
   title: 'Skills4-IT',
-  version: '1.9.0',
+  version: '1.9.1',
   websiteUrl: 'https://www.skills4-it.nl',
   icons: [
     { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
@@ -48,6 +48,7 @@ Pick the one tool that fits the question best; each tool description says when t
 All content is in Dutch, except the practice questions, which are in English like the exams. Answer in the user's language and translate when needed.
 Search matches words in the Dutch text, so search with Dutch terms even when the user writes in another language ("vergadering samenvatten", not "summarize meeting"). Keep product names and exam codes as they are. If a search finds little, try again with a Dutch synonym or a broader term.
 When the user gives a link to www.skills4-it.nl, read it with get_page.
+For training advice based on someone's background (a LinkedIn profile, CV or job description), work from the text: get_page cannot read other websites, and LinkedIn profiles sit behind a login. If the user only gives a link to such a page and you cannot read it, ask them to paste the text (on LinkedIn: About and Experience). Then pick their role, experience and goals from it, search with search_trainings, and advise two or three trainings in a logical order, each with the reason it fits and its URL.
 Answer briefly with what the user asked for; do not repeat everything a tool returned. Always cite the Skills4-IT page URL returned by a tool when you use its content. Prices are per participant and excluding VAT unless stated otherwise. Dates and prices can change: point people to the training page to book or to check availability. Do not invent trainings, dates or prices that the tools did not return.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -787,7 +788,7 @@ Do not use this for quick exam facts such as domains and passing score (get_exam
       {
         title: 'Read a Skills4-IT page from its link',
         description: `Use this when the user gives a link to www.skills4-it.nl ("leg deze pagina uit: https://www.skills4-it.nl/kennisbank/…", "wat staat er op /trainingen/claude-code/?"), or to open a URL from an earlier answer (tracking parameters are fine). Works for trainings, knowledge base articles, exam pages, free practice exams, exam summaries and Copilot prompts, and returns the same content as get_training, get_article, get_exam, get_exam_summary or get_prompt. Errors start with "not_found" (no such page) or "invalid_path" (not a page this server reads).
-Do not use this without a link: search with search_trainings or search_knowledge_base instead. Other pages (home, solutions, contact) and other websites cannot be read.`,
+Do not use this without a link: search with search_trainings or search_knowledge_base instead. Other pages (home, solutions, contact) and other websites cannot be read; for a LinkedIn profile or CV, ask the user to paste the text.`,
         inputSchema: z.object({
           url: z
             .string()
