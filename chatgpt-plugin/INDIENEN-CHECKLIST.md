@@ -3,7 +3,7 @@
 ## 1. Nog aanvullen in het pakket
 - [x] `assets/logo.png`: Skills4-IT-icoon, 512×512 PNG (3,7 KB), gelijk aan https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon-512.png.
 - [x] `assets/icon.png`: hetzelfde beeld, voor de composer.
-- [ ] `demo_recording_url` in `plugin.json`: vervang `https://REPLACE-WITH-YOUR-DEMO-VIDEO-URL` door een publieke link (bijv. een niet-vermelde YouTube- of Loom-video) waarin je de 5 positieve testcases in ChatGPT laat zien.
+- [x] `demo_recording_url` in `plugin.json`: https://youtu.be/Zw_lBFwphk0. Zet de video op YouTube op **Niet vermeld** (niet Privé), anders kan de reviewer hem niet zien.
 - [ ] Controleer of de categorie `Education` in het dashboard voorkomt. Zo niet, pas `category` aan naar de titel die het dashboard toont.
 - [ ] Landen: nu `NL` en `BE`. Breid dit uit als je wereldwijd wilt verschijnen.
 - [ ] Zip de **inhoud** van `package/` (dus `plugin.json` in de root van de ZIP, niet in een submap). Op Windows werkt `tar` uit de doos:
