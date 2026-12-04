@@ -129,6 +129,8 @@ worker/                           Cloudflare Worker met de MCP-server
 
 ## Meten
 
+Waarom de server bestaat, de north star metric (leermomenten per week) en de grenzen die niet meebewegen: [docs/north-star.md](docs/north-star.md).
+
 **Bezoeken via een AI-assistent.** Elke link naar `www.skills4-it.nl` in een antwoord van de server krijgt `utm_source=ai-assistant&utm_medium=mcp`. Ankers blijven werken, en een link die al een `utm_source` heeft, houdt die. In GA4 zie je deze bezoeken onder *Acquisitie → Verkeersacquisitie* als bron/medium `ai-assistant / mcp`. Tot versie 1.2.0 was de bron `claude`. De server werkt zonder sessie, dus welke app een link toonde, is per verzoek niet betrouwbaar te zien; welke apps verbinden, staat in de tellingen hieronder.
 
 **Gebruik per tool.** De Worker telt elke `tools/call` met alleen de naam van de tool, en elke `initialize` met de naam van de client (zoals `claude-ai`). De argumenten, dus wat iemand zoekt of vraagt, worden nooit opgeslagen of gelogd. De tellingen gaan naar Workers Analytics Engine (dataset `skills4_it_mcp`, gratis tot 100.000 datapunten per dag) en als logregel `{"event":"mcp",...}` naar Workers Logs.
