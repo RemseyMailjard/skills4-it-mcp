@@ -33,7 +33,7 @@ export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-
 export const SERVER_INFO = {
   name: 'skills4-it',
   title: 'Skills4-IT',
-  version: '1.10.0',
+  version: '1.10.1',
   websiteUrl: 'https://www.skills4-it.nl',
   icons: [
     { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
@@ -939,6 +939,10 @@ Do not use this without a link: search with search_trainings or search_knowledge
       '',
       chunks[p - 1],
       p < chunks.length ? `\n(Continued in part ${p + 1}: call get_exam_summary with part=${p + 1}.)` : '',
+      // Na het laatste deel: van lezen naar meten (de north star: leermomenten).
+      p === chunks.length && practiceByCode.has(s.code)
+        ? `\nNext step: offer a short Skills Check (skills_check with exam "${s.code}") to see how ready the user is per domain, or a study plan until the exam date (study_plan).`
+        : '',
     ]
       .filter((x, i) => x || i === 4)
       .join('\n');
@@ -967,13 +971,23 @@ Do not use this without a link: search with search_trainings or search_knowledge
     out.push('', '## Official sources');
     if (e.studyGuideUrl) out.push(`- Study guide: ${e.studyGuideUrl}`);
     if (e.certificationUrl) out.push(`- Certification: ${e.certificationUrl}`);
-    const free = [e.practiceUrl ? `- Free practice exam: ${e.practiceUrl} (or use practice_questions)` : '', e.summaryUrl ? `- Summary of all exam topics: ${e.summaryUrl} (or use get_exam_summary)` : ''].filter(Boolean);
-    if (free.length) out.push('', '## Free Skills4-IT practice material', ...free);
+    // Van lezen naar leren: de Skills Check en het studieplan staan bovenaan (zie docs/north-star.md).
+    const hasCheck = practiceByCode.has(e.code);
+    const free = [
+      hasCheck ? `- How ready are you? A Skills Check over all domains, with a score and advice per domain: skills_check (exam "${e.code}")` : '',
+      e.domains.length || hasCheck ? `- Study plan per week until the exam date: study_plan (exam "${e.code}")` : '',
+      e.practiceUrl ? `- Free practice exam: ${e.practiceUrl} (or use practice_questions)` : '',
+      e.summaryUrl ? `- Summary of all exam topics: ${e.summaryUrl} (or use get_exam_summary)` : '',
+    ].filter(Boolean);
+    if (free.length) out.push('', '## Free Skills4-IT practice and planning', ...free);
     const trainings = e.trainings.map((s) => trainingBySlug.get(s)).filter((t): t is Training => !!t);
     if (trainings.length) out.push('', '## Matching Skills4-IT trainings', ...trainings.map((t) => `- ${t.title} (slug: ${t.slug}): ${t.url}`));
     const articles = e.relatedArticles.map((s) => articleBySlug.get(s)).filter((a): a is Article => !!a);
     if (articles.length) out.push('', '## Related knowledge base articles', ...articles.map((a) => `- ${a.title} (slug: ${a.slug}): ${a.url}`));
     if (e.lastChecked) out.push('', `Exam information last checked by Skills4-IT on ${e.lastChecked}. Microsoft and GitHub update exams regularly: check the official study guide.`);
+    if (hasCheck) {
+      out.push('', `Next step: after answering, offer the user a short Skills Check (skills_check) to see how ready they are, or a study plan (study_plan) if they know their exam date.`);
+    }
     return out.join('\n');
   }
 

@@ -118,3 +118,15 @@ test('ongeldige datum wordt geweigerd', async () => {
   const res = await call('upcoming_trainings', { start_date: 'volgende maand' });
   assert.ok(res.isError, res.text);
 });
+
+test('examen: get_exam en het laatste deel van de samenvatting bieden de Skills Check en het studieplan aan', async () => {
+  const exam = await call('get_exam', { exam: 'AZ-900' });
+  assert.ok(!exam.isError);
+  assert.match(exam.text, /skills_check \(exam "AZ-900"\)/);
+  assert.match(exam.text, /study_plan \(exam "AZ-900"\)/);
+  assert.match(exam.text, /Next step: .*skills_check/);
+  const summary = await call('get_exam_summary', { exam: 'AZ-900', part: 99 });
+  assert.match(summary.text, /Next step: .*skills_check with exam "AZ-900"/);
+  const first = await call('get_exam_summary', { exam: 'AZ-900', part: 1 });
+  if (/Continued in part 2/.test(first.text)) assert.doesNotMatch(first.text, /Next step:/);
+});
