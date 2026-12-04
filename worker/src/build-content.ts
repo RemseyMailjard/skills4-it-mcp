@@ -8,6 +8,9 @@ import type {
   CopilotPrompt,
   ExamInfo,
   ExamSummary,
+  LearningOption,
+  LearningPaths,
+  LearningRoute,
   Option,
   PracticeExam,
   PromptLibrary,
@@ -28,6 +31,8 @@ type Raw = {
   // Per slug: oefenexamens/<slug>/vragen.json en data/samenvattingen/<slug>.json.
   oefenvragen: Record<string, any>;
   samenvattingInhoud: Record<string, any>;
+  // data/leerpad.json; optioneel, zodat een oude sync zonder dit bestand blijft werken.
+  leerpad?: any;
 };
 
 type Options = { siteUrl: string; today: string };
@@ -114,7 +119,46 @@ export function buildContent(raw: Raw, { siteUrl, today }: Options): Content {
     articles,
     promptLibrary: toPromptLibrary(raw.promptbibliotheek, raw.promptbibliotheekPrompts, siteUrl),
     ...toExams(raw, siteUrl, trainings, indexUrls),
+    ...(raw.leerpad ? { learningPaths: toLearningPaths(raw.leerpad, siteUrl, trainings) } : {}),
   };
+}
+
+// De vragen van de leerpadplanner die learning_path als parameter gebruikt (zie learningpath.ts).
+export const LEARNING_QUESTIONS = ['voor', 'rol', 'onderwerp', 'doel', 'niveau', 'lesvorm', 'wanneer'];
+
+// Leerpadplanner: dezelfde vragen en routes als /leerpad-op-maat/. Trainings-id's worden slugs; een stap
+// met een training die niet (meer) gepubliceerd is, valt weg, net als een route met minder dan twee stappen.
+function toLearningPaths(raw: any, siteUrl: string, trainings: Training[]): LearningPaths {
+  const slugOf = (id: string | undefined) => (id ? trainings.find((t) => t.id === id || t.slug === id)?.slug : undefined);
+  const questions = (raw.questions ?? []).map((q: any) => ({
+    id: q.id,
+    text: q.text ?? '',
+    teamText: q.teamText ?? q.text ?? '',
+    options: (q.options ?? []).map((o: any) => {
+      const option: LearningOption = { id: o.id, label: o.label ?? o.id, text: o.text ?? '', reason: o.reason ?? '', scores: o.scores ?? {} };
+      for (const key of ['audience', 'onlyFor', 'level', 'withinDays', 'budget', 'certificate'] as const) if (o[key] !== undefined) (option as any)[key] = o[key];
+      if ('mode' in o) option.mode = o.mode;
+      return option;
+    }),
+  }));
+  const missing = LEARNING_QUESTIONS.filter((id) => !questions.some((q: any) => q.id === id));
+  if (missing.length) throw new Error(`leerpad.json: vragen ontbreken: ${missing.join(', ')}`);
+
+  const routes: LearningRoute[] = (raw.routes ?? [])
+    .map((r: any) => ({
+      id: r.id,
+      title: r.title ?? r.id,
+      summary: r.summary ?? '',
+      steps: (r.steps ?? []).flatMap((s: any) => {
+        const trainingSlug = slugOf(s.trainingId);
+        if (!trainingSlug) return [];
+        const elearningSlug = slugOf(s.elearning);
+        return [{ trainingSlug, stage: s.stage, why: s.why ?? '', ...(elearningSlug ? { elearningSlug, elearningWhy: s.elearningWhy ?? '' } : {}) }];
+      }),
+    }))
+    .filter((r: LearningRoute) => r.steps.length >= 2);
+
+  return { url: `${siteUrl}/${raw.slug ?? 'leerpad-op-maat'}/`, disclaimer: raw.disclaimer ?? '', questions, routes };
 }
 
 // Sync: welke extra bestanden per oefenexamen en samenvatting nodig zijn (alleen gepubliceerde).

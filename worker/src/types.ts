@@ -148,6 +148,37 @@ export type ExamSummary = {
   markdown: string;
 };
 
+// De leerpadplanner van /leerpad-op-maat/ (data/leerpad.json op de site): vragen met punten per route.
+export type LearningOption = {
+  id: string;
+  label: string;
+  text: string;
+  reason: string;
+  scores: Record<string, number>;
+  audience?: 'self' | 'team';
+  onlyFor?: 'self' | 'team';
+  level?: number;
+  // null: geen voorkeur; ontbreekt: deze optie zegt niets over de lesvorm.
+  mode?: string | null;
+  withinDays?: number;
+  budget?: boolean;
+  certificate?: boolean;
+};
+
+export type LearningQuestion = { id: string; text: string; teamText: string; options: LearningOption[] };
+
+export type LearningStage = 'start' | 'verdieping' | 'expert';
+
+export type LearningRoute = {
+  id: string;
+  title: string;
+  summary: string;
+  // Trainingen als slug; een e-learning vervangt de stap bij leren in eigen tempo.
+  steps: { trainingSlug: string; stage: LearningStage; why: string; elearningSlug?: string; elearningWhy?: string }[];
+};
+
+export type LearningPaths = { url: string; disclaimer: string; questions: LearningQuestion[]; routes: LearningRoute[] };
+
 export type Content = {
   generatedAt: string;
   siteUrl: string;
@@ -159,4 +190,6 @@ export type Content = {
   exams: ExamInfo[];
   practiceExams: PracticeExam[];
   examSummaries: ExamSummary[];
+  // Ontbreekt als de site geen leerpadplanner heeft; dan is er geen learning_path.
+  learningPaths?: LearningPaths;
 };

@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { tagLinks } from './links.ts';
 import { parsePage, READABLE_PAGES, slugOf } from './pages.ts';
 import { PRACTICE_WIDGET_URI, answerText, checkAnswer, displayOrder, parseAnswer, practiceText, practiceView, splitKey } from './practice.ts';
+import { PARAMS, type Param, type PathInput, adviceText, advise, choicesText, questionFor, readInput } from './learningpath.ts';
 import { registerPrompts } from './prompts.ts';
+import { DEFAULT_HOURS, DEFAULT_WEEKS, MAX_WEEKS, planStudy, studyPlanText } from './studyplan.ts';
 import { SKILL_CHECK_WIDGET_URI, pickCheck, profile, profileText, readScoreInput, skillCheckText, skillCheckView } from './skillcheck.ts';
 import {
   DELIVERY_MODES,
@@ -31,7 +33,7 @@ export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-
 export const SERVER_INFO = {
   name: 'skills4-it',
   title: 'Skills4-IT',
-  version: '1.9.1',
+  version: '1.10.0',
   websiteUrl: 'https://www.skills4-it.nl',
   icons: [
     { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
@@ -42,13 +44,14 @@ export const SERVER_INFO = {
 export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
 For Microsoft 365 Copilot work, search_prompts and get_prompt give ready-to-use Copilot prompts from the Skills4-IT prompt library, filtered by app, role and task, and copilot_license_info explains which Copilot licence a task needs. Keep the fill-in fields in square brackets and tell the user to replace them. Always mention the licence a prompt needs and the date the licence information was checked.
-For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives free practice questions to quiz the user without the answers, check_answer checks the user's answer and gives the explanation, skills_check runs a balanced test over all exam domains and skills_check_score turns the answers into a score profile with a level and advice per domain, and get_exam_summary gives the Skills4-IT summary of all exam topics where one exists.
+For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives free practice questions to quiz the user without the answers, check_answer checks the user's answer and gives the explanation, skills_check runs a balanced test over all exam domains and skills_check_score turns the answers into a score profile with a level and advice per domain, get_exam_summary gives the Skills4-IT summary of all exam topics where one exists, and study_plan makes a week-by-week plan until the exam date.
+Which trainings fit someone and in what order: learning_path (the same advice as the planner on the website).
 For dates, upcoming_trainings lists the start dates in a period ("welke trainingen starten in januari?").
 Pick the one tool that fits the question best; each tool description says when to use it and when not to. Put periods, delivery mode, level and other filters in the parameters, not in the query text.
 All content is in Dutch, except the practice questions, which are in English like the exams. Answer in the user's language and translate when needed.
 Search matches words in the Dutch text, so search with Dutch terms even when the user writes in another language ("vergadering samenvatten", not "summarize meeting"). Keep product names and exam codes as they are. If a search finds little, try again with a Dutch synonym or a broader term.
 When the user gives a link to www.skills4-it.nl, read it with get_page.
-For training advice based on someone's background (a LinkedIn profile, CV or job description), work from the text: get_page cannot read other websites, and LinkedIn profiles sit behind a login. If the user only gives a link to such a page and you cannot read it, ask them to paste the text (on LinkedIn: About and Experience). Then pick their role, experience and goals from it, search with search_trainings, and advise two or three trainings in a logical order, each with the reason it fits and its URL.
+For training advice based on someone's background (a LinkedIn profile, CV or job description), work from the text: get_page cannot read other websites, and LinkedIn profiles sit behind a login. If the user only gives a link to such a page and you cannot read it, ask them to paste the text (on LinkedIn: About and Experience). Then pick their role, experience and goals from it and call learning_path, which gives a route of two to four trainings in order, each with the reason it fits and its URL.
 Answer briefly with what the user asked for; do not repeat everything a tool returned. Always cite the Skills4-IT page URL returned by a tool when you use its content. Prices are per participant and excluding VAT unless stated otherwise. Dates and prices can change: point people to the training page to book or to check availability. Do not invent trainings, dates or prices that the tools did not return.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -157,6 +160,7 @@ export function createServerFactory(content: Content, widgets: Widgets = {}) {
     ? { _meta: { ui: { resourceUri: SKILL_CHECK_WIDGET_URI }, [RESOURCE_URI_META_KEY]: SKILL_CHECK_WIDGET_URI } }
     : {};
   const examByCode = new Map(content.exams.map((e) => [e.code, e]));
+  const learningPaths = content.learningPaths;
   const summaryByCode = new Map(content.examSummaries.map((s) => [s.code, s]));
   const examList = content.exams.map((e) => `${e.code} (${e.name})`).join(', ');
   const unknownExam = (input: string) =>
@@ -731,6 +735,84 @@ Do not use this before the user has answered, do not answer for the user, and no
         return { ...text(profileText(view)), structuredContent: view };
       },
     );
+
+    server.registerTool(
+      'study_plan',
+      {
+        title: 'Make a study plan for a Microsoft or GitHub exam',
+        description: `Use this when the user wants a plan to prepare for a Microsoft or GitHub certification exam: what to study each week until the exam date.
+Examples:
+- "Maak een studieplan voor AZ-900, mijn examen is op 20 januari"
+- "Ik heb 3 uur per week, hoe bereid ik me in 6 weken voor op AB-730?"
+- "Plan my PL-300 preparation, I am weak in data modelling"
+
+Gives a schedule per week (time per domain follows its weight in the exam), reading links from Microsoft Learn per domain, practice per domain with practice_questions, and a final week with a full Skills Check and the practice exam. Put the exam date in exam_date (resolve "over zes weken" or "20 januari" against today's date) or the number of weeks in weeks. focus_domains are the domain numbers that need extra time, for example the domains under 50% in skills_check_score; without them the plan starts with a short Skills Check.
+Do not use this to explain what an exam covers (get_exam) or for a training route over several courses (learning_path).`,
+        inputSchema: z.object({
+          exam: z.string().describe('Exam code, e.g. "AZ-900", "AB-730"'),
+          exam_date: z.string().optional().describe('Date of the exam (YYYY-MM-DD). The plan runs from today until then (max 26 weeks).'),
+          weeks: z.number().int().min(1).max(MAX_WEEKS).optional().describe(`Weeks to prepare when there is no exam date (default ${DEFAULT_WEEKS})`),
+          hours_per_week: z.number().min(1).max(40).optional().describe(`Study hours per week (default ${DEFAULT_HOURS})`),
+          focus_domains: z.array(z.number().int().min(1).max(9)).max(9).optional().describe('Domain numbers that need extra time, e.g. [2] (see get_exam or skills_check_score)'),
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ exam, exam_date, weeks, hours_per_week, focus_domains }) => {
+        const e = findExam(exam);
+        if (!e) return unknownExam(exam);
+        const training = e.trainings.map((slug) => trainingBySlug.get(slug)).find(Boolean);
+        const plan = planStudy(e, practiceByCode.get(e.code), summaryByCode.get(e.code), training, {
+          examDate: exam_date,
+          weeks,
+          hoursPerWeek: hours_per_week,
+          focusDomains: focus_domains,
+        }, todayIso());
+        if ('error' in plan) return notFound(plan.error);
+        return text(studyPlanText(plan));
+      },
+    );
+
+    if (learningPaths) {
+      const paths = learningPaths;
+      const choice = (param: Param, what: string) => {
+        const q = questionFor(paths, param);
+        return z.enum(q.options.map((o) => o.id) as [string, ...string[]]).describe(`${what}: ${choicesText(paths, param)}`);
+      };
+      const skillsCheckFor = (code: string) => practiceByCode.has(code);
+      server.registerTool(
+        'learning_path',
+        {
+          title: 'Advise a Skills4-IT learning path',
+          description: `Use this when the user asks which Skills4-IT trainings fit them and in what order: a route of two to four trainings from start to specialisation, with the next start date, price and exams. The same advice as the planner on ${paths.url}.
+Examples:
+- "Welke trainingen passen bij mij? Ik ben controller en wil met Power BI aan de slag"
+- "Ik ben IT-beheerder en wil richting Azure, waar begin ik?"
+- "Hier is mijn LinkedIn-profiel: [tekst]. Welk leerpad raad je aan?"
+
+Fill the parameters from what the user said or pasted (a profile, CV or role description); only topic is required. Ask one short question when the topic is unclear, but do not quiz the user about every parameter: leave out what you do not know. The answer has a link that opens the same advice on the website, where the user can e-mail it to themselves.
+Do not use this to find one specific training (search_trainings) or to plan the weeks before one exam (study_plan).`,
+          inputSchema: z.object({
+            topic: choice('topic', 'Skill to develop'),
+            role: choice('role', 'Role').optional(),
+            goal: choice('goal', 'Main goal').optional(),
+            level: choice('level', 'Experience with the topic').optional(),
+            mode: choice('mode', 'Preferred format').optional(),
+            when: choice('when', 'When to start').optional(),
+            audience: choice('audience', 'For whom').optional(),
+          }),
+          annotations: READ_ONLY,
+        },
+        async (input) => {
+          const read = readInput(paths, input as PathInput);
+          if ('error' in read) return notFound(read.error);
+          const examFor = (slug: string) => content.exams.find((x) => x.trainings.includes(slug));
+          const advice = advise(paths, read.answers, { training: (slug) => trainingBySlug.get(slug), examFor }, todayIso());
+          if (!advice) return notFound(`No learning path matches these answers. Try search_trainings, or the planner: ${paths.url}`);
+          const missing = (Object.keys(PARAMS) as Param[]).filter((p) => !(input as PathInput)[p]);
+          return text(adviceText(advice, paths, missing, skillsCheckFor));
+        },
+      );
+    }
 
     if (widgets.skillCheck) {
       const html = widgets.skillCheck;

@@ -23,6 +23,7 @@ const FILES = {
   githubExamens: 'data/github-examens.json',
   oefenexamens: 'data/oefenexamens.json',
   samenvattingen: 'data/samenvattingen.json',
+  leerpad: 'data/leerpad.json',
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));

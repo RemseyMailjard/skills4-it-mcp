@@ -66,6 +66,8 @@ Elke toolbeschrijving zegt wanneer de assistent de tool gebruikt en wanneer niet
 | `check_answer` | Controleert het antwoord op een oefenvraag: goed of fout, het juiste antwoord, uitleg per optie, achtergrond en links naar Microsoft Learn |
 | `skills_check` | Skills Check: een gebalanceerde set vragen over alle examendomeinen, kort (ongeveer 10) of volledig (ongeveer 20), zonder antwoorden |
 | `skills_check_score` | Scoort een Skills Check: totaal en niveau (Starter, Op weg, Examenklaar), score en advies per domein, leesbronnen, fout beantwoorde vragen en de volgende stap |
+| `study_plan` | Studieplan per week voor een examen tot de examendatum: tijd per domein naar gewicht (focusdomeinen 1,5 keer), leeslinks van Microsoft Learn per domein, oefenen per domein en een laatste week met de volledige Skills Check |
+| `learning_path` | Leeradvies zoals de planner op /leerpad-op-maat/: een route van 2 tot 4 trainingen met startdatum, prijs en examen, en een link die hetzelfde advies op de site opent |
 | `get_exam_summary` | Samenvatting van alle examenstof (waar die bestaat), in delen |
 | `get_page` | Leest een pagina van www.skills4-it.nl vanaf een link (training, artikel, examen, oefenexamen, samenvatting of Copilot-prompt), ook met utm-parameters; fouten beginnen met `not_found` of `invalid_path` |
 
@@ -78,6 +80,8 @@ Alle tools zijn alleen-lezen (`readOnlyHint: true`).
 **Widget (MCP Apps).** In apps die MCP Apps ondersteunen, verschijnt de oefenvraag als kaart: kiezen, controleren, uitleg, volgende vraag en de score per domein. De widget staat in `worker/widgets/oefenvraag/` en wordt met Vite tot één HTML-bestand gebouwd (`npm run build:widgets`), dat in de Worker wordt meegebundeld. Lokaal bekijken zonder Claude: `npm run widget:preview` en open de URL die het script toont. Apps zonder MCP Apps krijgen dezelfde vraag als tekst.
 
 **Skills Check.** `skills_check` kiest dezelfde soort set als de Skills Check op de website: eerst een minimum per domein (2 bij kort, 4 bij volledig), de rest naar het gewicht van het domein in het examen, en meer vragen als een examen veel domeinen heeft (GH-900: 14 bij kort). De set bevat geen antwoorden. `skills_check_score` krijgt de sleutels en de gekozen letters terug en maakt het profiel; de server bewaart niets. De niveaus zijn die van de website (onder 50% Starter, vanaf 75% Examenklaar) en de volgende stap volgt dezelfde regels: examenklaar zonder zwak domein naar het examen, starter naar de training, anders het oefenexamen. In apps met MCP Apps loopt de hele check in de widget `worker/widgets/skill-check/`: start, vragen zonder tussentijdse feedback, en daarna het scoreprofiel met een scorering, balken per domein, advies, leesbronnen en knoppen naar de volgende stap. Lokaal bekijken: `npm run widget:preview` en open `/?widget=skill-check&tool=skills_check&args={"exam":"AZ-900"}`. Er wordt geen e-mailadres gevraagd; het volledige rapport per mail staat op de website.
+
+**Leeradvies en studieplan.** `learning_path` gebruikt dezelfde vragen, punten en routes als de leerpadplanner op de site (`data/leerpad.json`, logica in `js/leerpad-model.js` op de site en `src/learningpath.ts` hier): ervaring slaat startstappen over, eigen tempo kiest de e-learning, en bij alle zeven antwoorden opent de link (`#leerpad=...`) hetzelfde advies op de site, waar de bezoeker het kan mailen. `study_plan` rekent alleen met data die de server al heeft: domeinen en gewichten, de leeslinks bij de oefenvragen, de samenvatting en de Skills Check. Beide bewaren niets.
 
 ## Prompts
 
@@ -113,6 +117,8 @@ worker/                           Cloudflare Worker met de MCP-server
   src/server.ts                   de MCP-tools
   src/practice.ts                 oefenvragen zonder antwoord, schudden en check_answer
   src/skillcheck.ts               Skills Check: set per domein, scoren en het profiel
+  src/learningpath.ts             leeradvies (learning_path), dezelfde regels als /leerpad-op-maat/
+  src/studyplan.ts                studieplan per week (study_plan)
   widgets/oefenvraag/             de oefenvraag-widget (MCP Apps)
   widgets/skill-check/            de Skills Check-widget met het scoreprofiel (MCP Apps)
   src/links.ts                    campagneparameters op links naar de site

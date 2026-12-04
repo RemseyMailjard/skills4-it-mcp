@@ -74,6 +74,6 @@ Tip voor de review: noem Skills4-IT in de testvraag, dan kiest Claude de connect
 
 ## Voor het indienen
 
-- Test alle 16 tools zelf als custom connector in Claude (dat heb je al).
+- Test alle 18 tools zelf als custom connector in Claude (dat heb je al).
 - Zet geen inloggegevens in het portaal; die zijn er ook niet.
 - Lees de zeven compliance-verklaringen in het portaal zelf voordat je ze aanvinkt.
