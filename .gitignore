@@ -4,3 +4,6 @@ node_modules/
 .env
 *.log
 worker/widgets/dist/
+
+# ChatGPT-pluginpakket (bouwen met tar, zie chatgpt-plugin/INDIENEN-CHECKLIST.md)
+chatgpt-plugin/*.zip

@@ -1,0 +1,90 @@
+{
+  "name": "skills4-it",
+  "version": "1.0.0",
+  "description": "Search Skills4-IT trainings, knowledge base, Copilot prompts and Microsoft exam practice questions.",
+  "author": {
+    "name": "Skills4-IT",
+    "url": "https://www.skills4-it.nl"
+  },
+  "homepage": "https://www.skills4-it.nl/mcp-server/",
+  "repository": "https://github.com/RemseyMailjard/skills4-it-mcp",
+  "keywords": ["training", "microsoft 365", "copilot", "azure", "power platform", "AZ-900", "PL-300", "exam preparation", "certification", "dutch"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Skills4-IT",
+        "shortDescription": "Dutch IT training & exam prep",
+        "longDescription": "Skills4-IT is a Dutch IT training company. This plugin lets ChatGPT search the Skills4-IT catalogue and knowledge base directly.\n\nWhat you can do:\n- Find trainings on Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, with content, learning outcomes, price and upcoming start dates.\n- Ask which trainings fit your role and in what order (learning path).\n- Prepare for Microsoft and GitHub certification exams (AZ-900, PL-300, AB-730 and more): exam overview, practice questions with explanations, a skills check with a score per domain, exam summaries and a week-by-week study plan.\n- Find ready-to-use Microsoft 365 Copilot prompts by app, role and task, and see which Copilot licence a task needs.\n- Read articles from the Skills4-IT knowledge base.\n\nNo account needed and read-only: the plugin never books, buys or changes anything. Content is in Dutch (practice questions in English, like the exams); ChatGPT answers in your language.",
+        "developerName": "Skills4-IT",
+        "category": "Education",
+        "capabilities": ["Search trainings", "Training dates", "Learning paths", "Exam practice", "Study plans", "Copilot prompts", "Knowledge base"],
+        "websiteURL": "https://www.skills4-it.nl/mcp-server/",
+        "supportURL": "https://www.skills4-it.nl/contact.html",
+        "privacyPolicyURL": "https://www.skills4-it.nl/privacy.html#mcp-server-en",
+        "termsOfServiceURL": "https://www.skills4-it.nl/algemene-voorwaarden.html",
+        "defaultPrompt": [
+          "Which Azure trainings start in January?",
+          "Give me 5 AZ-900 practice questions",
+          "Find a Copilot prompt to summarize a Teams meeting"
+        ],
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Find upcoming trainings in a given period",
+              "prompt": "Which Skills4-IT trainings start in January 2027?",
+              "tools_triggered": ["upcoming_trainings"],
+              "expected_behavior": "Lists Skills4-IT trainings with a start date in January 2027, each with title, date, delivery mode and the training page URL. No invented dates."
+            },
+            {
+              "description": "Answer a how-it-works question from the knowledge base",
+              "prompt": "Using Skills4-IT, explain the difference between Copilot Chat and Microsoft 365 Copilot.",
+              "tools_triggered": ["search_knowledge_base"],
+              "expected_behavior": "Explains the difference (Copilot Chat comes with a work account and mainly uses web data; Microsoft 365 Copilot is a paid licence that also uses the user's mail, files and Teams) based on the Skills4-IT knowledge base article, and cites the article URL."
+            },
+            {
+              "description": "Quiz the user with exam practice questions and check the answer",
+              "prompt": "Give me 3 AZ-900 practice questions. My answer to the first one is B.",
+              "tools_triggered": ["practice_questions", "check_answer"],
+              "expected_behavior": "Shows three English AZ-900 questions without revealing the answers, then checks answer B for question 1 and explains why it is right or wrong."
+            },
+            {
+              "description": "Find a Copilot prompt and the licence it needs",
+              "prompt": "Find a Microsoft 365 Copilot prompt to summarize a Teams meeting, and tell me which licence I need.",
+              "tools_triggered": ["search_prompts", "copilot_license_info"],
+              "expected_behavior": "Returns a ready-to-use prompt with fill-in fields in square brackets, tells the user to replace them, and names the required Copilot licence plus the date that licence information was checked."
+            },
+            {
+              "description": "Build a study plan up to an exam date",
+              "prompt": "I want to pass PL-300 on 1 March 2027 and can study 4 hours a week. Make me a study plan.",
+              "tools_triggered": ["study_plan"],
+              "expected_behavior": "Produces a week-by-week plan from now until 1 March 2027 covering all PL-300 domains, with links to relevant Skills4-IT material."
+            }
+          ],
+          "negative": [
+            {
+              "description": "General weather question unrelated to IT training",
+              "prompt": "What's the weather in Amsterdam tomorrow?"
+            },
+            {
+              "description": "Generic coding help that needs no training catalogue",
+              "prompt": "Write a Python function that reverses a string."
+            },
+            {
+              "description": "Booking or payment request the read-only plugin cannot perform",
+              "prompt": "Book me a flight from Amsterdam to Lisbon next Friday."
+            }
+          ]
+        },
+        "demo_recording_url": "https://REPLACE-WITH-YOUR-DEMO-VIDEO-URL"
+      },
+      "publication": {
+        "countries": ["NL", "BE"],
+        "release_notes": "Initial release: search Skills4-IT trainings and dates, learning paths, Microsoft exam practice (questions, skills check, summaries, study plans), Copilot prompt library with licence info, and the Skills4-IT knowledge base. Read-only."
+      }
+    }
+  }
+}
