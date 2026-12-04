@@ -2,14 +2,14 @@
 
 Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.nl). Hiermee kunnen Claude en andere AI-assistenten de trainingen, de kennisbank en de Copilot-promptbibliotheek van Skills4-IT doorzoeken en ernaar verwijzen: programma, leerdoelen, prijs, startdata, praktische artikelen over Microsoft 365, Copilot, AI, Azure en Power Platform, en kant-en-klare Copilot-prompts met de licentie die ze nodig hebben.
 
-- **MCP-endpoint:** `https://www.skills4-it.nl/mcp` (Streamable HTTP, geen login nodig, alleen-lezen)
+- **MCP-endpoint:** `https://mcp.skills4-it.nl/mcp` (Streamable HTTP, geen login nodig, alleen-lezen). Het eerdere adres `https://www.skills4-it.nl/mcp` blijft werken en gaat naar dezelfde server.
 - **Inhoud:** Nederlands; de assistent antwoordt in de taal van de gebruiker
 - **Documentatie:** https://www.skills4-it.nl/mcp-server/
 - **Privacy:** https://www.skills4-it.nl/privacy.html#mcp-server
 
 ## Gebruiken
 
-**Claude.ai en Claude Desktop:** ga naar **Customize → Connectors → + Add → Add custom connector**, vul `https://www.skills4-it.nl/mcp` in en kies bij Authentication **No sign in**. In Claude Team of Enterprise voegt een eigenaar de connector eerst toe via **Organization settings → Connectors**.
+**Claude.ai en Claude Desktop:** ga naar **Customize → Connectors → + Add → Add custom connector**, vul `https://mcp.skills4-it.nl/mcp` in en kies bij Authentication **No sign in**. In Claude Team of Enterprise voegt een eigenaar de connector eerst toe via **Organization settings → Connectors**.
 
 **Claude Code als plugin** (met de MCP-server en de skill `skills4-it-advies`):
 
@@ -21,7 +21,27 @@ Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.n
 **Claude Code alleen de server:**
 
 ```
-claude mcp add --transport http skills4-it https://www.skills4-it.nl/mcp
+claude mcp add --transport http skills4-it https://mcp.skills4-it.nl/mcp
+```
+
+**VS Code** (GitHub Copilot, agentmodus), in `.vscode/mcp.json` of via *MCP: Add Server*:
+
+```json
+{
+  "servers": {
+    "skills4-it": { "type": "http", "url": "https://mcp.skills4-it.nl/mcp" }
+  }
+}
+```
+
+**Cursor**, in `~/.cursor/mcp.json` of `.cursor/mcp.json` in je project:
+
+```json
+{
+  "mcpServers": {
+    "skills4-it": { "url": "https://mcp.skills4-it.nl/mcp" }
+  }
+}
 ```
 
 **Andere apps:** elke app die externe MCP-servers via HTTP ondersteunt, met dezelfde URL en zonder login. De documentatiepagina beschrijft alleen apps waarin de koppeling getest is. Test een nieuwe app eerst echt: de hosting van de website blokkeert sommige cloudservers (zie *Deployen*), en een geblokkeerde app krijgt een HTML-pagina in plaats van een MCP-antwoord.
@@ -140,7 +160,9 @@ npx wrangler login
 npm run deploy
 ```
 
-De Worker draait in Cloudflare-account `40ea2de1…` op `skills4-it-mcp.remsey.workers.dev`. De DNS van `skills4-it.nl` staat bij Cloud86, daarom stuurt `mcp.php` op de website (repo `www.skills4-it.nl`) verzoeken op `https://www.skills4-it.nl/mcp` door naar de Worker. Verandert de Worker-URL, pas dan `MCP_UPSTREAM` in `mcp.php` aan.
+De Worker draait in Cloudflare-account `40ea2de1…` op `skills4-it-mcp.remsey.workers.dev`. De DNS van `skills4-it.nl` staat bij Cloud86, daarom stuurt `mcp.php` op de website (repo `www.skills4-it.nl`) verzoeken door naar de Worker. Het officiële adres `https://mcp.skills4-it.nl/mcp` is een subdomein bij Cloud86 dat hetzelfde `mcp.php` laadt; het eerdere adres `https://www.skills4-it.nl/mcp` gaat via de route `/mcp` in `.htaccess` naar hetzelfde bestand. Er is bewust geen redirect van oud naar nieuw: MCP-clients volgen een redirect bij een POST niet altijd. Verandert de Worker-URL, pas dan `MCP_UPSTREAM` in `mcp.php` aan.
+
+De server noemt zijn eigen adres (in de beschrijving op `/` en `/mcp`) via de variabele `PUBLIC_BASE_URL` in `wrangler.jsonc`, nooit via de `Host`-header, want via `mcp.php` is dat `workers.dev`. De test-Worker heeft een eigen waarde. `test/metadata.test.ts` controleert dit. De server heeft geen OAuth, en CORS staat open (`access-control-allow-origin: *`). De bibliotheek `agents` weigert wel een browser-`Origin` die niet van localhost of `workers.dev` komt (bescherming tegen DNS-rebinding). `mcp.php` stuurt geen `Origin` door, dus via de openbare adressen speelt die controle niet en hoeft er voor het nieuwe adres niets bij.
 
 De GitHub Action `sync-deploy.yml` haalt elke nacht de actuele inhoud op en deployt alleen als er iets veranderd is. Een push naar `main` die `worker/` raakt, deployt altijd. Daarvoor zijn twee repository-secrets nodig:
 

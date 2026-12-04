@@ -1,6 +1,6 @@
 # Beveiliging
 
-Heb je een beveiligingsprobleem gevonden in de MCP-server (`https://www.skills4-it.nl/mcp`) of in de Claude-plugin? Meld het dan niet in een openbaar issue, maar per e-mail aan info@skills4-it.nl, met in het onderwerp "Beveiliging MCP-server".
+Heb je een beveiligingsprobleem gevonden in de MCP-server (`https://mcp.skills4-it.nl/mcp`) of in de Claude-plugin? Meld het dan niet in een openbaar issue, maar per e-mail aan info@skills4-it.nl, met in het onderwerp "Beveiliging MCP-server".
 
 Beschrijf wat je vond, hoe we het kunnen nazien en welke gevolgen je verwacht. We bevestigen je melding en laten weten wat we eraan doen.
 

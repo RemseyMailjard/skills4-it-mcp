@@ -8,9 +8,13 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   // De DNS van skills4-it.nl staat bij Cloud86, niet bij Cloudflare. De Worker draait daarom op
-  // workers.dev; www.skills4-it.nl/mcp stuurt verzoeken door via mcp.php op de website.
+  // workers.dev; mcp.skills4-it.nl/mcp (officieel) en www.skills4-it.nl/mcp (eerder adres, blijft werken)
+  // sturen verzoeken door via mcp.php op de website.
   "workers_dev": true,
   "preview_urls": false,
+  // Het officiële adres van de server, zonder /mcp. De server noemt zijn eigen URL altijd hiermee, nooit
+  // met de Host-header (via mcp.php is dat workers.dev). Vars gelden niet in env.preview; die heeft er een eigen.
+  "vars": { "PUBLIC_BASE_URL": "https://mcp.skills4-it.nl" },
   // Telt per tool hoe vaak hij wordt aangeroepen en welke clients verbinden; nooit de vraag zelf.
   // Gratis tot 100.000 datapunten per dag. Zie src/metrics.ts en de README.
   "analytics_engine_datasets": [{ "binding": "TOOL_CALLS", "dataset": "skills4_it_mcp" }],
@@ -22,7 +26,8 @@
     "preview": {
       "name": "skills4-it-mcp-preview",
       "workers_dev": true,
-      "preview_urls": false
+      "preview_urls": false,
+      "vars": { "PUBLIC_BASE_URL": "https://skills4-it-mcp-preview.remsey.workers.dev" }
     }
   }
 }

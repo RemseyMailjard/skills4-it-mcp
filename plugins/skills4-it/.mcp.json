@@ -2,7 +2,7 @@
   "mcpServers": {
     "skills4-it": {
       "type": "http",
-      "url": "https://www.skills4-it.nl/mcp"
+      "url": "https://mcp.skills4-it.nl/mcp"
     }
   }
 }
