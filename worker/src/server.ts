@@ -33,7 +33,7 @@ export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-
 export const SERVER_INFO = {
   name: 'skills4-it',
   title: 'Skills4-IT',
-  version: '1.11.1',
+  version: '1.11.2',
   websiteUrl: 'https://www.skills4-it.nl',
   icons: [
     { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
@@ -41,10 +41,10 @@ export const SERVER_INFO = {
   ],
 };
 
-export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including official Microsoft exam preparation (AZ-900, AB-730, PL-300 and more).
+export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including preparation for Microsoft exams (AZ-900, AB-730, PL-300 and more).
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
 For Microsoft 365 Copilot work, search_prompts and get_prompt give ready-to-use Copilot prompts from the Skills4-IT prompt library, filtered by app, role and task, and copilot_license_info explains which Copilot licence a task needs. Keep the fill-in fields in square brackets and tell the user to replace them. Always mention the licence a prompt needs and the date the licence information was checked.
-For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives free practice questions to quiz the user without the answers, check_answer checks the user's answer and gives the explanation, skills_check runs a balanced test over all exam domains and skills_check_score turns the answers into a score profile with a level and advice per domain, get_exam_summary gives the Skills4-IT summary of all exam topics where one exists, and study_plan makes a week-by-week plan until the exam date.
+For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives practice questions to quiz the user without the answers, check_answer checks the user's answer and gives the explanation, skills_check runs a balanced test over all exam domains and skills_check_score turns the answers into a score profile with a level and advice per domain, get_exam_summary gives the Skills4-IT summary of all exam topics where one exists, and study_plan makes a week-by-week plan until the exam date.
 Which trainings fit someone and in what order: learning_path (the same advice as the planner on the website).
 For dates, upcoming_trainings lists the start dates in a period ("welke trainingen starten in januari?").
 Pick the one tool that fits the question best; each tool description says when to use it and when not to. Put periods, delivery mode, level and other filters in the parameters, not in the query text.
@@ -322,7 +322,7 @@ Returns up to ${UPCOMING} start dates in date order, each with time, format, tra
         if (onRequest.length) {
           out.push('', 'No public dates, available on request or as an in-company training:', ...onRequest.map((t) => `- ${t.title} (slug: ${t.slug}): ${t.url}`));
         }
-        out.push('', 'Check availability and book on the training page. Full schedule: ' + `${content.siteUrl}/planning/`);
+        out.push('', 'See the training page for availability. Full schedule: ' + `${content.siteUrl}/planning/`);
         return text(out.join('\n'));
       },
     );
@@ -1082,7 +1082,7 @@ Do not use this without a link: search with search_trainings or search_knowledge
     if (t.faq.length) out.push('', '## FAQ', ...t.faq.map((f) => `**${f.question}**\n${f.answer}`));
     const related = t.relatedArticles.map((s) => articleBySlug.get(s)).filter((a): a is Article => !!a);
     if (related.length) out.push('', '## Related knowledge base articles', ...related.map((a) => `- ${a.title} (slug: ${a.slug}): ${a.url}`));
-    out.push('', `Book or ask a question via ${t.url}`);
+    out.push('', `Availability and questions: ${t.url}`);
     return out.join('\n');
   }
 
