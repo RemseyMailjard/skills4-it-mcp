@@ -130,3 +130,25 @@ test('examen: get_exam en het laatste deel van de samenvatting bieden de Skills 
   const first = await call('get_exam_summary', { exam: 'AZ-900', part: 1 });
   if (/Continued in part 2/.test(first.text)) assert.doesNotMatch(first.text, /Next step:/);
 });
+
+test('get_exam: de examenvoucher met bestelpagina en prijs uit de winkel', async () => {
+  const az = await call('get_exam', { exam: 'AZ-900' });
+  assert.match(az.text, /## Exam voucher\n- Order a AZ-900 exam voucher online at Skills4-IT for €\d+ excl\. VAT.*\/checkout\/examenvoucher\/az-900\//);
+  const gh = content.exams.find((e) => !e.voucherUrl);
+  if (gh) assert.doesNotMatch((await call('get_exam', { exam: gh.code })).text, /## Exam voucher/);
+});
+
+test('zoeken zonder resultaat: de tool meldt het, met alleen de toolnaam', async () => {
+  const empty: string[] = [];
+  const own = new Client({ name: 'test-empty', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await createServerFactory(content)({ empty: (tool) => empty.push(tool) }).connect(a);
+  await own.connect(b);
+  const nonsense = 'qqzxvw plorktaart';
+  for (const name of ['search_trainings', 'search_knowledge_base', 'search_prompts', 'upcoming_trainings']) {
+    await own.callTool({ name, arguments: { query: nonsense } });
+  }
+  await own.callTool({ name: 'search_trainings', arguments: { query: 'Azure' } });
+  await own.close();
+  assert.deepEqual(empty, ['search_trainings', 'search_knowledge_base', 'search_prompts', 'upcoming_trainings']);
+});

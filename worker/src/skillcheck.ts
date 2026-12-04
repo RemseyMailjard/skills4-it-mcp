@@ -218,11 +218,20 @@ const ADVICE: Record<Level['id'], string> = {
 };
 
 /**
- * De volgende stap, zoals op de website: examenklaar zonder domein onder 50% → het examen (met voucher);
- * starter → de training; anders → het oefenexamen. Elke stap alleen als de link bestaat.
+ * De volgende stap, zoals op de website (js/skill-check-model.js): examenklaar zonder domein onder 50% → de
+ * examenvoucher, direct naar de bestelpagina als die er is en anders naar de examenpagina; starter → de training;
+ * anders → het oefenexamen. Elke stap alleen als de link bestaat.
  */
-export function nextSteps(level: Level, domains: DomainProfile[], links: { examUrl?: string; practiceUrl?: string; training?: Training }): Step[] {
-  const exam = links.examUrl ? { label: 'Examen en voucher', url: links.examUrl, target: 'examen' as const } : null;
+export function nextSteps(
+  level: Level,
+  domains: DomainProfile[],
+  links: { examUrl?: string; voucherUrl?: string; practiceUrl?: string; training?: Training },
+): Step[] {
+  const exam = links.voucherUrl
+    ? { label: 'Bestel je examenvoucher', url: links.voucherUrl, target: 'examen' as const }
+    : links.examUrl
+      ? { label: 'Examen en voucher', url: links.examUrl, target: 'examen' as const }
+      : null;
   const practice = links.practiceUrl ? { label: 'Oefen verder met het oefenexamen', url: links.practiceUrl, target: 'oefenexamen' as const } : null;
   const training = links.training ? { label: `Training ${links.training.title}`, url: links.training.url, target: 'training' as const } : null;
   const anyLow = domains.some((d) => d.pct < 50);
@@ -232,7 +241,7 @@ export function nextSteps(level: Level, domains: DomainProfile[], links: { examU
 }
 
 const STEP_TEXT: Record<Step['target'], string> = {
-  examen: 'Je beheerst alle domeinen goed genoeg om het examen in te plannen.',
+  examen: 'Je beheerst alle domeinen goed genoeg om het examen in te plannen. Bestel je voucher en kies een datum.',
   oefenexamen: 'Je bent goed op weg. Oefen gericht op je zwakste domein, met uitleg bij elk antwoord, en doe daarna de Skills Check opnieuw.',
   training: 'Leg eerst een stevige basis. In de training behandel je alle domeinen met een Microsoft Certified Trainer.',
 };
@@ -240,7 +249,7 @@ const STEP_TEXT: Record<Step['target'], string> = {
 export function profile(
   bank: PracticeExam,
   items: ScoredItem[],
-  links: { examUrl?: string; training?: Training } = {},
+  links: { examUrl?: string; voucherUrl?: string; training?: Training } = {},
 ): ProfileView {
   const domains = bank.domains
     .map((d) => {

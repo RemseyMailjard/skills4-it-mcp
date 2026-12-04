@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { absolutize, connectorsMd, fillIns, htmlToMarkdown, promptsMd } from '../src/build-content.ts';
 import { tagLinks, withUtm } from '../src/links.ts';
-import { metricsFrom, PROMPTS, TOOLS } from '../src/metrics.ts';
+import { metricsFrom, PROMPTS, recordEmpty, TOOLS } from '../src/metrics.ts';
 import { copilotCoachText, examencoachText, leerplanText } from '../src/prompts.ts';
 import { index, normalize, search } from '../src/search.ts';
 import { splitParts } from '../src/server.ts';
@@ -165,6 +165,14 @@ test('tellen: alleen toolnaam en clientnaam, nooit de argumenten', () => {
   const long = metricsFrom({ method: 'initialize', params: { clientInfo: { name: `<script>${'x'.repeat(80)}` } } });
   assert.equal(long[0].name, 'script' + 'x'.repeat(34));
   assert.deepEqual(metricsFrom(null), []);
+});
+
+test('tellen: een zoekopdracht zonder resultaat telt alleen de toolnaam', () => {
+  const points: { blobs?: string[] }[] = [];
+  const dataset = { writeDataPoint: (p: { blobs?: string[] }) => points.push(p) };
+  recordEmpty('search_knowledge_base', dataset);
+  recordEmpty('verzonnen', dataset);
+  assert.deepEqual(points.map((p) => p.blobs), [['empty', 'search_knowledge_base'], ['empty', 'unknown']]);
 });
 
 test('invulvelden worden [Label, bijv. voorbeeld]', () => {

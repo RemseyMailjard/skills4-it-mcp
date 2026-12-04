@@ -33,6 +33,8 @@ type Raw = {
   samenvattingInhoud: Record<string, any>;
   // data/leerpad.json; optioneel, zodat een oude sync zonder dit bestand blijft werken.
   leerpad?: any;
+  // data/winkel.json, voor de voucherlinks; optioneel om dezelfde reden.
+  winkel?: any;
 };
 
 type Options = { siteUrl: string; today: string };
@@ -169,6 +171,21 @@ export const publishedSummarySlugs = (samenvattingen: any): string[] =>
 
 const codeKey = (code: string) => String(code).toUpperCase().replace(/\s+/g, '');
 
+/**
+ * Examens met een eigen bestelpagina voor de voucher, met dezelfde regel als de site (src/templates/winkelwagen.mjs):
+ * een product van type "exam" met een prijs, en online betalen staat aan (onlinePayment.apiBase). Zonder online
+ * betalen blijft de winkelwagen de route, en dan verwijzen we naar de examenpagina.
+ */
+export function voucherCheckouts(winkel: any, siteUrl: string): Map<string, { url: string; price: number }> {
+  const out = new Map<string, { url: string; price: number }>();
+  if (!winkel?.onlinePayment?.apiBase) return out;
+  for (const p of winkel.products ?? []) {
+    if (p.type !== 'exam' || !p.exam || typeof p.price !== 'number') continue;
+    out.set(codeKey(p.exam), { url: `${siteUrl}/checkout/examenvoucher/${String(p.exam).toLowerCase()}/`, price: p.price });
+  }
+  return out;
+}
+
 function toExams(raw: Raw, siteUrl: string, trainings: Training[], articleUrls: Map<string, string>) {
   const practiceHub = raw.oefenexamens.hub.slug;
   const practiceExams: PracticeExam[] = livePracticeSlugs(raw.oefenexamens)
@@ -215,6 +232,7 @@ function toExams(raw: Raw, siteUrl: string, trainings: Training[], articleUrls: 
   const practiceByCode = new Map(practiceExams.map((p) => [p.code, p.url]));
   const summaryByCode = new Map(examSummaries.map((s) => [s.code, s.url]));
   const trainingSlug = (id: string) => trainings.find((t) => t.id === id || t.slug === id)?.slug;
+  const vouchers = voucherCheckouts(raw.winkel, siteUrl);
 
   const exams: ExamInfo[] = [];
   for (const [data, provider] of [
@@ -250,6 +268,7 @@ function toExams(raw: Raw, siteUrl: string, trainings: Training[], articleUrls: 
         url: `${siteUrl}/${hub}/${e.slug}/`,
         ...(practiceByCode.has(code) ? { practiceUrl: practiceByCode.get(code) } : {}),
         ...(summaryByCode.has(code) ? { summaryUrl: summaryByCode.get(code) } : {}),
+        ...(vouchers.has(code) ? { voucherUrl: vouchers.get(code)!.url, voucherPrice: vouchers.get(code)!.price } : {}),
       });
     }
   }

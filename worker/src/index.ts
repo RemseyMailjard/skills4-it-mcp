@@ -1,7 +1,7 @@
 import { createMcpHandler } from 'agents/mcp/server';
 import rawContent from './generated/content.json';
 import { metadata } from './metadata.ts';
-import { record } from './metrics.ts';
+import { record, recordEmpty } from './metrics.ts';
 import { createServerFactory } from './server.ts';
 import type { Content } from './types.ts';
 // Gebouwd door npm run build:widgets (zie widgets/).
@@ -33,7 +33,9 @@ export default {
       // dus mcp.php kan dat antwoord in zijn geheel doorgeven.
       // Tellen gebeurt op een kopie van het verzoek en na het antwoord (zie metrics.ts).
       ctx.waitUntil(record(request.clone(), env.TOOL_CALLS));
-      return createMcpHandler(factory, { route: '/mcp', responseMode: 'json' })(request, env, ctx);
+      // Een zoektool die niets vindt, meldt dat; geteld wordt alleen de naam van de tool.
+      const server = () => factory({ empty: (tool) => recordEmpty(tool, env.TOOL_CALLS) });
+      return createMcpHandler(server, { route: '/mcp', responseMode: 'json' })(request, env, ctx);
     }
 
     if (url.pathname === '/' && request.method === 'GET') return json(metadata(content, env.PUBLIC_BASE_URL));

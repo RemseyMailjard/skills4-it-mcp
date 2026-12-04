@@ -52,6 +52,7 @@ jobs:
             data/samenvattingen.json
             data/samenvattingen/*.json
             data/leerpad.json
+            data/winkel.json
             oefenexamens/*/vragen.json
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4

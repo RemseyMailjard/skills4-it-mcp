@@ -24,6 +24,7 @@ const FILES = {
   oefenexamens: 'data/oefenexamens.json',
   samenvattingen: 'data/samenvattingen.json',
   leerpad: 'data/leerpad.json',
+  winkel: 'data/winkel.json',
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));

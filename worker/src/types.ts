@@ -114,6 +114,10 @@ export type ExamInfo = {
   url: string;
   practiceUrl?: string;
   summaryUrl?: string;
+  // Eigen bestelpagina voor de examenvoucher (/checkout/examenvoucher/<code>/), alleen als die op de site bestaat.
+  voucherUrl?: string;
+  // Prijs van de voucher in euro, exclusief btw, uit data/winkel.json.
+  voucherPrice?: number;
 };
 
 export type PracticeQuestion = {

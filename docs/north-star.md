@@ -50,7 +50,7 @@ Tel de aantallen op voor het weektotaal. De server werkt zonder sessies en accou
 | **Activatie** | Gaan mensen van zoeken naar oefenen? | aandeel leermomenten in alle tool-aanroepen |
 | **Diepgang** | Gaan ze door na de eerste vraag? | `check_answer` tegenover `practice_questions`; `skills_check_score` tegenover `skills_check` |
 | **Volgende stap** | Leidt leren tot actie op de site? | bezoek met `utm_medium=mcp` in GA4, gemailde leerpaden, vouchers en inschrijvingen |
-| **Kwaliteit** | Heeft de server het antwoord? | zoekopdrachten zonder resultaat per tool (nog te bouwen, zonder de zoektekst op te slaan) |
+| **Kwaliteit** | Heeft de server het antwoord? | zoekopdrachten zonder resultaat per tool (`blob1 = 'empty'`, sinds 1.11.0; de zoektekst wordt niet opgeslagen) |
 
 ## Grenzen die niet meebewegen
 
@@ -67,9 +67,9 @@ Bij elk nieuw idee: **zorgt het voor meer leermomenten of een betere volgende st
 
 Voorbeelden van de lijst op het moment van schrijven:
 
-- **Voucherlink na een goede Skills Check:** volgende stap. Past.
-- **Rapportlink naar `/skills-check/`, waar de bezoeker zijn rapport kan mailen:** volgende stap, en de lead blijft op de site. Past.
-- **Zoekopdrachten zonder resultaat tellen:** kwaliteit. Past, zolang de zoektekst niet wordt opgeslagen.
+- **Voucherlink na een goede Skills Check:** volgende stap. Past. *Gebouwd in 1.11.0: examenklaar gaat direct naar de bestelpagina van de voucher, en get_exam noemt de voucher met prijs.*
+- **Rapportlink naar `/skills-check/`, waar de bezoeker zijn rapport kan mailen:** volgende stap, en de lead blijft op de site. Past. *Deels: het scoreprofiel verwijst naar de volledige Skills Check op de site. Het rapport van een check in de assistent meenemen naar de site vraagt eerst een aanpassing aan de site.*
+- **Zoekopdrachten zonder resultaat tellen:** kwaliteit. Past, zolang de zoektekst niet wordt opgeslagen. *Gebouwd in 1.11.0.*
 - **Een inschrijving of terugbelverzoek via de server:** botst met grens 1 en 2. Niet doen; geef een link naar het formulier op de site.
 
 Herzie dit document als de north star metric een kwartaal lang niet meer zegt hoe goed de server mensen helpt leren.

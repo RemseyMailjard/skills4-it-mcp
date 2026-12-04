@@ -33,7 +33,7 @@ export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-
 export const SERVER_INFO = {
   name: 'skills4-it',
   title: 'Skills4-IT',
-  version: '1.10.1',
+  version: '1.11.0',
   websiteUrl: 'https://www.skills4-it.nl',
   icons: [
     { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
@@ -102,6 +102,10 @@ export function splitParts(md: string, size: number): string[] {
 
 // Gebouwde widgets (MCP Apps) als HTML-tekst. Ontbreekt een widget, dan werkt de tool alleen als tekst.
 export type Widgets = { practice?: string; skillCheck?: string };
+
+// Per verzoek: empty meldt dat een zoektool niets vond, met alleen de naam van de tool (nooit de zoektekst).
+// Zo telt de Worker de kwaliteitsdrijver uit docs/north-star.md: zoekopdrachten zonder resultaat.
+export type ServerHooks = { empty?: (tool: string) => void };
 
 export function createServerFactory(content: Content, widgets: Widgets = {}) {
   // Indexen één keer per isolate opbouwen, niet per verzoek.
@@ -193,7 +197,7 @@ export function createServerFactory(content: Content, widgets: Widgets = {}) {
     .optional()
     .describe(`Training category: ${content.trainingCategories.map((c) => `${c.id} (${c.name})`).join(', ')}`);
 
-  return function createServer() {
+  return function createServer(hooks: ServerHooks = {}) {
     const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
 
     server.registerTool(
@@ -238,6 +242,7 @@ Returns at most ${RESULTS} trainings with slug, level, duration, formats, price,
         const browse = !tokenize(query).length;
         const hits = search(trainingIndex, query, browse ? BROWSE : RESULTS, fits);
         if (!hits.length) {
+          hooks.empty?.('search_trainings');
           return text(
             [
               ...head,
@@ -293,6 +298,7 @@ Returns up to ${UPCOMING} start dates in date order, each with time, format, tra
           pool = hits.filter((h) => h.score >= top * 0.5).map((h) => h.item);
         }
         if (!pool.length) {
+          hooks.empty?.('upcoming_trainings');
           return text(`No Skills4-IT trainings found for "${query}". Try search_trainings with broader terms, or see ${content.siteUrl}/planning/`);
         }
         const about = `${query ? ` for "${query}"` : ''}${mode ? ` (${mode})` : ''}${category ? ` in category ${category}` : ''}`;
@@ -394,6 +400,7 @@ Returns at most ${RESULTS} articles with slug, date, excerpt and URL (up to ${BR
               .map((item) => ({ item }))
           : search(articleIndex, query, RESULTS, fits);
         if (!hits.length) {
+          hooks.empty?.('search_knowledge_base');
           return text(
             [...head, `No knowledge base articles found${query ? ` for "${query}"` : ''}${period}. Browse all articles at ${content.siteUrl}/kennisbank.html`].join('\n\n'),
           );
@@ -497,6 +504,7 @@ Returns at most ${RESULTS} prompts with id, app, licence, level and URL (up to $
         const ranked = role ? [...all.filter((h) => h.item.roles.includes(role)), ...all.filter((h) => !h.item.roles.includes(role))] : all;
         const hits = ranked.slice(0, tokenize(query).length ? RESULTS : BROWSE);
         if (!hits.length) {
+          hooks.empty?.('search_prompts');
           return text(`No Copilot prompts found${query ? ` for "${query}"` : ''} with these filters. Try fewer filters or broader terms. The full library: ${lib.url}`);
         }
         return text(
@@ -731,7 +739,7 @@ Do not use this before the user has answered, do not answer for the user, and no
         if ('error' in read) return notFound(read.error);
         const info = examByCode.get(read.bank.code);
         const training = info?.trainings.map((slug) => trainingBySlug.get(slug)).find(Boolean);
-        const view = profile(read.bank, read.items, { examUrl: info?.url, training });
+        const view = profile(read.bank, read.items, { examUrl: info?.url, voucherUrl: info?.voucherUrl, training });
         return { ...text(profileText(view)), structuredContent: view };
       },
     );
@@ -980,6 +988,10 @@ Do not use this without a link: search with search_trainings or search_knowledge
       e.summaryUrl ? `- Summary of all exam topics: ${e.summaryUrl} (or use get_exam_summary)` : '',
     ].filter(Boolean);
     if (free.length) out.push('', '## Free Skills4-IT practice and planning', ...free);
+    if (e.voucherUrl) {
+      const price = typeof e.voucherPrice === 'number' ? ` for €${e.voucherPrice} excl. VAT` : '';
+      out.push('', '## Exam voucher', `- Order a ${e.code} exam voucher online at Skills4-IT${price}, then schedule the exam yourself: ${e.voucherUrl}`);
+    }
     const trainings = e.trainings.map((s) => trainingBySlug.get(s)).filter((t): t is Training => !!t);
     if (trainings.length) out.push('', '## Matching Skills4-IT trainings', ...trainings.map((t) => `- ${t.title} (slug: ${t.slug}): ${t.url}`));
     const articles = e.relatedArticles.map((s) => articleBySlug.get(s)).filter((a): a is Article => !!a);

@@ -5,7 +5,8 @@ import { after, before, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { splitKey } from '../src/practice.ts';
-import { SKILL_CHECK_WIDGET_URI, checkQuota, checkSize, levelOf, pickCheck, type ProfileView, type SkillCheckView } from '../src/skillcheck.ts';
+import { voucherCheckouts } from '../src/build-content.ts';
+import { SKILL_CHECK_WIDGET_URI, checkQuota, checkSize, levelOf, nextSteps, pickCheck, type ProfileView, type SkillCheckView } from '../src/skillcheck.ts';
 import { createServerFactory } from '../src/server.ts';
 import type { Content } from '../src/types.ts';
 
@@ -128,7 +129,21 @@ test('skills_check_score: alles goed is examenklaar met het examen als eerste st
   assert.equal(view.level.id, 'examenklaar');
   assert.equal(view.review.length, 0);
   assert.equal(view.steps[0].target, 'examen');
+  // Zoals op de site: met een eigen bestelpagina gaat de eerste stap direct naar de voucher.
+  assert.equal(view.steps[0].label, 'Bestel je examenvoucher');
+  assert.match(view.steps[0].url, /\/checkout\/examenvoucher\/az-900\//);
+  assert.match(view.stepText, /Bestel je voucher/);
   assert.equal(view.domains.reduce((s, d) => s + d.total, 0), keys.length);
+});
+
+test('volgende stap: zonder bestelpagina de examenpagina, zonder online betalen geen voucherlinks', () => {
+  const level = { id: 'examenklaar', label: 'Examenklaar' } as Parameters<typeof nextSteps>[0];
+  const steps = nextSteps(level, [], { examUrl: 'https://x/examen/', practiceUrl: 'https://x/oefen/' });
+  assert.deepEqual(steps.map((s) => s.label), ['Examen en voucher', 'Oefen verder met het oefenexamen']);
+  const shop = { onlinePayment: { apiBase: 'https://api' }, products: [{ type: 'exam', exam: 'AZ-900', price: 99 }, { type: 'exam', exam: 'AZ-104', price: null }] };
+  assert.deepEqual([...voucherCheckouts(shop, 'https://s').entries()], [['AZ-900', { url: 'https://s/checkout/examenvoucher/az-900/', price: 99 }]]);
+  assert.equal(voucherCheckouts({ ...shop, onlinePayment: { apiBase: '' } }, 'https://s').size, 0);
+  assert.equal(voucherCheckouts(undefined, 'https://s').size, 0);
 });
 
 test('skills_check_score: alles fout of overgeslagen is starter, met training, leesbronnen en de juiste letters', async () => {

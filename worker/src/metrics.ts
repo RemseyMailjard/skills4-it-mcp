@@ -25,7 +25,8 @@ export const TOOLS = [
 
 export const PROMPTS = ['copilot_coach', 'examencoach', 'leerplan'];
 
-export type Metric = { kind: 'tool' | 'prompt' | 'initialize'; name: string };
+// 'empty': een zoektool vond niets (gemeld door de tool zelf via ServerHooks in server.ts).
+export type Metric = { kind: 'tool' | 'prompt' | 'initialize' | 'empty'; name: string };
 
 // Clientnamen zoals "claude-ai" of "Claude Code"; alles daarbuiten wordt weggelaten of ingekort.
 const clientName = (name: unknown) =>
@@ -63,12 +64,19 @@ export async function record(request: Request, dataset: Dataset | undefined): Pr
   } catch {
     return;
   }
-  for (const m of metricsFrom(body)) {
-    try {
-      dataset?.writeDataPoint({ blobs: [m.kind, m.name], doubles: [1], indexes: [m.kind] });
-    } catch {
-      // Tellen is bijzaak.
-    }
-    console.log(JSON.stringify({ event: 'mcp', ...m }));
+  for (const m of metricsFrom(body)) write(m, dataset);
+}
+
+function write(m: Metric, dataset: Dataset | undefined): void {
+  try {
+    dataset?.writeDataPoint({ blobs: [m.kind, m.name], doubles: [1], indexes: [m.kind] });
+  } catch {
+    // Tellen is bijzaak.
   }
+  console.log(JSON.stringify({ event: 'mcp', ...m }));
+}
+
+// Een zoekopdracht zonder resultaat: alleen de naam van de tool, uit de vaste lijst. De zoektekst gaat nooit mee.
+export function recordEmpty(tool: string, dataset: Dataset | undefined): void {
+  write({ kind: 'empty', name: TOOLS.includes(tool) ? tool : 'unknown' }, dataset);
 }

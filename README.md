@@ -135,6 +135,8 @@ Waarom de server bestaat, de north star metric (leermomenten per week) en de gre
 
 **Gebruik per tool.** De Worker telt elke `tools/call` met alleen de naam van de tool, en elke `initialize` met de naam van de client (zoals `claude-ai`). De argumenten, dus wat iemand zoekt of vraagt, worden nooit opgeslagen of gelogd. De tellingen gaan naar Workers Analytics Engine (dataset `skills4_it_mcp`, gratis tot 100.000 datapunten per dag) en als logregel `{"event":"mcp",...}` naar Workers Logs.
 
+**Zoekopdrachten zonder resultaat.** Vinden `search_trainings`, `upcoming_trainings`, `search_knowledge_base` of `search_prompts` niets, dan telt de Worker een datapunt met soort `empty` en de naam van de tool. Ook hier gaat de zoektekst nooit mee. Zo zie je waar de server het antwoord niet heeft (de drijver *Kwaliteit* in de north star).
+
 Opvragen met een API-token met het recht *Account Analytics Read*:
 
 ```
