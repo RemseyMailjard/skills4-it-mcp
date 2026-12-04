@@ -11,7 +11,7 @@ Officiële MCP-server en Claude-plugin van [Skills4-IT](https://www.skills4-it.n
 
 **Claude.ai en Claude Desktop:** ga naar **Customize → Connectors → + Add → Add custom connector**, vul `https://mcp.skills4-it.nl/mcp` in en kies bij Authentication **No sign in**. In Claude Team of Enterprise voegt een eigenaar de connector eerst toe via **Organization settings → Connectors**.
 
-**Claude Code als plugin** (met de MCP-server en de skill `skills4-it-advies`):
+**Claude Code als plugin** (met de MCP-server en de skills `exam-practice`, `copilot-prompt`, `training-advice` en `skills4-it-advies`):
 
 ```
 /plugin marketplace add RemseyMailjard/skills4-it-mcp
