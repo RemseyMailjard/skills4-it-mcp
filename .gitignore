@@ -7,3 +7,8 @@ worker/widgets/dist/
 
 # ChatGPT-pluginpakket (bouwen met tar, zie chatgpt-plugin/INDIENEN-CHECKLIST.md)
 chatgpt-plugin/*.zip
+
+# Sleutel voor de MCP Registry (staat buiten de repo, dit is een vangnet)
+key.pem
+*.pem
+.mcpregistry_*

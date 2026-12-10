@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "nl.skills4-it/mcp",
+  "title": "Skills4-IT",
+  "description": "Dutch IT trainings, Microsoft exam practice and Copilot prompts from Skills4-IT.",
+  "version": "1.11.2",
+  "websiteUrl": "https://www.skills4-it.nl",
+  "repository": {
+    "url": "https://github.com/RemseyMailjard/skills4-it-mcp",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    },
+    {
+      "src": "https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.skills4-it.nl/mcp"
+    }
+  ]
+}
