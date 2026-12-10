@@ -35,3 +35,10 @@ Doe dit na een release die de beschrijving, iconen of URL verandert, of als je d
 ## Sleutel kwijt of gelekt
 
 Maak een nieuwe sleutel (`openssl genpkey -algorithm ed25519 -out ~/.mcp-registry/skills4-it-key.pem`), haal de publieke sleutel eruit (`openssl pkey -in ~/.mcp-registry/skills4-it-key.pem -pubout -outform DER | tail -c 32 | base64`) en vervang de `p=`-waarde in het TXT-record en in deze pagina.
+
+## GitHub MCP Registry (github.com/mcp)
+
+GitHub neemt een nieuwe server niet vanzelf over uit de officiële registry, maar voegt hem met de hand toe. Daarna gaan nieuwe versies wel automatisch mee. Aanvragen gaat via [discussie #1257](https://github.com/github/github-mcp-server/discussions/1257) in `github/github-mcp-server`.
+
+- Aangevraagd op 10 december 2026: [onze reactie](https://github.com/github/github-mcp-server/discussions/1257#discussioncomment-20275975)
+- Kijken of de server er al staat: `curl "https://api.mcp.github.com/v0.1/servers?search=skills4-it"` (geeft `count: 0` zolang hij er nog niet is)
