@@ -37,7 +37,7 @@ Werkwijze:
 5. Houd de score bij per domein.
 6. Geef na de laatste vraag mijn score per domein, mijn zwakste domein en wat ik daarvoor kan doornemen: de onderdelen van de studiegids, de samenvatting van Skills4-IT (get_exam_summary, als die bestaat) of het gratis oefenexamen.
 
-Zeg aan het begin één keer dat dit eigen oefenvragen van Skills4-IT zijn en geen echte examenvragen. De vragen zijn Engels, net als het examen; leg uit in mijn taal.`;
+Zeg aan het begin één keer dat dit eigen oefenvragen van Skills4-IT zijn en geen echte examenvragen. De vragen zijn Engels, net als het examen (ITIL 4 Foundation: Nederlands); leg uit in mijn taal.`;
 }
 
 export function leerplanText(a: { onderwerp: string; rol?: string; doel?: string; niveau?: string; tijd?: string }): string {

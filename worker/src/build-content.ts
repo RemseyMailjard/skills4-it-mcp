@@ -170,6 +170,9 @@ export const publishedSummarySlugs = (samenvattingen: any): string[] =>
   (samenvattingen.summaries ?? []).filter((s: any) => s.status === 'published').map((s: any) => s.slug);
 
 const codeKey = (code: string) => String(code).toUpperCase().replace(/\s+/g, '');
+// Een examen dat zijn gegevens in het oefenexamen heeft (examInfo, zoals ITIL 4 Foundation) heeft een naam in
+// plaats van een code; die blijft leesbaar.
+const practiceCode = (info: any) => (info.examInfo ? String(info.code) : codeKey(info.code));
 
 /**
  * Examens met een eigen bestelpagina voor de voucher, met dezelfde regel als de site (src/templates/winkelwagen.mjs):
@@ -194,7 +197,7 @@ function toExams(raw: Raw, siteUrl: string, trainings: Training[], articleUrls: 
       const bank = raw.oefenvragen[slug];
       const info = raw.oefenexamens.exams.find((x: any) => x.slug === slug);
       return {
-        code: codeKey(info.code),
+        code: practiceCode(info),
         title: bank.title ?? `${info.code} oefenexamen`,
         url: `${siteUrl}/${practiceHub}/${slug}/`,
         reviewed: bank.reviewed ?? info.lastReviewed ?? '',
@@ -211,6 +214,8 @@ function toExams(raw: Raw, siteUrl: string, trainings: Training[], articleUrls: 
           rationale: q.rationale ?? '',
           reading: (q.reading ?? []).map((r: any) => ({ title: r.title, url: r.url })),
         })),
+        ...(info.questionLang === 'nl' ? { questionLang: 'nl' as const } : {}),
+        ...(info.skillCheck === false ? { noCheckPage: true } : {}),
       };
     });
 
@@ -271,6 +276,37 @@ function toExams(raw: Raw, siteUrl: string, trainings: Training[], articleUrls: 
         ...(vouchers.has(code) ? { voucherUrl: vouchers.get(code)!.url, voucherPrice: vouchers.get(code)!.price } : {}),
       });
     }
+  }
+  // Oefenexamens zonder examenpagina op de site (ITIL 4 Foundation van PeopleCert): de examengegevens staan bij het
+  // oefenexamen zelf (examInfo). Zonder deze stap kent geen enkele examentool ze.
+  for (const p of (raw.oefenexamens.exams ?? []).filter((x: any) => x.examInfo && practiceByCode.has(practiceCode(x)))) {
+    const code = practiceCode(p);
+    if (exams.some((e) => e.code === code)) continue;
+    const info = p.examInfo;
+    const words = code.split(/\s+/);
+    exams.push({
+      code,
+      name: info.name ?? code,
+      certification: info.certification ?? '',
+      provider: info.provider ?? '',
+      level: info.level ?? '',
+      skillsDate: '',
+      lastChecked: p.lastReviewed ?? '',
+      intro: '',
+      about: (p.content ?? []).map((c: any) => [`**${c.title}**`, ...(c.paragraphs ?? [])].join('\n\n')),
+      facts: [],
+      domains: (info.domains ?? []).map((d: any) => ({ name: d.name ?? '', weight: d.weight ?? '', summary: d.summary ?? '' })),
+      audience: [],
+      preparation: [],
+      studyGuideUrl: info.studyGuideUrl ?? '',
+      certificationUrl: info.certificationUrl ?? '',
+      trainings: [],
+      relatedArticles: p.relatedArticles ?? [],
+      url: practiceByCode.get(code)!,
+      practiceUrl: practiceByCode.get(code)!,
+      practiceOnly: true,
+      aliases: words.map((_, i) => words.slice(0, i + 1).join(' ')),
+    });
   }
   return { exams, practiceExams, examSummaries };
 }

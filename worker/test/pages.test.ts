@@ -31,7 +31,7 @@ test('elke URL in de inhoud wijst naar de juiste soort pagina', () => {
   const expect = (url: string, kind: string) => assert.equal(parsePage(url).kind, kind, url);
   for (const t of content.trainings) expect(t.url, 'training');
   for (const a of content.articles) expect(a.url, 'article');
-  for (const e of content.exams) expect(e.url, 'exam');
+  for (const e of content.exams) expect(e.url, e.practiceOnly ? 'practice' : 'exam');
   for (const p of content.practiceExams) expect(p.url, 'practice');
   for (const s of content.examSummaries) expect(s.url, 'summary');
   for (const p of content.promptLibrary.prompts) expect(p.url, 'prompt');

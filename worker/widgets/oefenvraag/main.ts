@@ -260,7 +260,7 @@ function render() {
     a && a.rationale ? `<details><summary>Achtergrond</summary><div class="stem small">${md(a.rationale)}</div></details>` : '';
   const reading =
     a && a.reading.length
-      ? `<p class="small muted">Verder lezen op Microsoft Learn:</p><ul class="reading small">${a.reading
+      ? `<p class="small muted">Verder lezen:</p><ul class="reading small">${a.reading
           .map((r) => `<li><button class="link" data-url="${esc(r.url)}">${esc(r.title)}</button></li>`)
           .join('')}</ul>`
       : '';

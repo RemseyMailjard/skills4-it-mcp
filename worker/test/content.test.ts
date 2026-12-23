@@ -207,7 +207,7 @@ test('examens: Microsoft en GitHub, met URL, domeinen en oefenexamen waar dat be
   assert.equal(new Set(codes).size, codes.length, 'dubbele examencode');
   assert.ok(codes.includes('AB-730') && codes.includes('GH-300'));
   for (const e of content.exams) {
-    assert.ok(e.url.startsWith(SITE + '/microsoft-examens/') || e.url.startsWith(SITE + '/github-examens/'), e.url);
+    assert.ok(e.practiceOnly || e.url.startsWith(SITE + '/microsoft-examens/') || e.url.startsWith(SITE + '/github-examens/'), e.url);
     assert.ok(e.domains.length > 0, 'geen domeinen bij ' + e.code);
   }
   const ab730 = content.exams.find((e) => e.code === 'AB-730');

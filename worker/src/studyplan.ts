@@ -35,8 +35,10 @@ const DAY = 86_400_000;
 const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY);
 
-// "25–30%" → 27,5; zonder getallen 0 (dan krijgt elk domein evenveel).
+// "25–30%" → 27,5; "ca. 5 van 40 vragen" → 5; zonder getallen 0 (dan krijgt elk domein evenveel).
 export function weightMid(weight: string): number {
+  const count = weight.match(/(\d+)\s+(?:van|of)\s+\d+/);
+  if (count) return Number(count[1]);
   const nums = (weight.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => Number(n.replace(',', '.')));
   return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
 }
@@ -182,7 +184,7 @@ export function studyPlanText(plan: StudyPlan): string {
   if (plan.examDate) lines.push(`Exam date: ${plan.examDate}. Start: ${plan.start}.${plan.capped ? ` The exam is more than ${MAX_WEEKS} weeks away, so the plan starts later.` : ''}`);
   const focus = plan.domains.filter((d) => d.focus);
   if (focus.length) lines.push(`More time for: ${focus.map((d) => `${d.id} ${d.name}`).join('; ')}.`);
-  lines.push('Time per domain follows the weight of the domain in the exam. This is a guideline by Skills4-IT, not an official Microsoft or GitHub plan.', '', '## Week by week');
+  lines.push('Time per domain follows the weight of the domain in the exam. This is a guideline by Skills4-IT, not an official plan of the exam provider.', '', '## Week by week');
 
   for (const week of plan.schedule) {
     const items: string[] = [];
@@ -210,7 +212,7 @@ export function studyPlanText(plan: StudyPlan): string {
   lines.push('', '## Next');
   if (plan.schedule[0]?.baseline) lines.push('After the first Skills Check: make a new plan with study_plan and focus_domains set to the domains under 50%.');
   if (exam.practiceUrl) lines.push(`Free practice exam: ${exam.practiceUrl}`);
-  lines.push(`Exam information and voucher: ${exam.url}`);
+  lines.push(exam.practiceOnly ? `Exam information: ${exam.certificationUrl || exam.url}` : `Exam information and voucher: ${exam.url}`);
   if (plan.training) lines.push(`Prefer to prepare with a trainer: ${plan.training.title} ${plan.training.url}`);
   lines.push('', 'Show the plan as a short schedule. Offer to start the Skills Check or the practice questions for the first domain.');
   return lines.join('\n');

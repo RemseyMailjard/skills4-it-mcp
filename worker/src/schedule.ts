@@ -38,15 +38,18 @@ export function datesIn(trainings: Training[], w: Window, mode?: string): Dated[
 
 // Examens die in een zoekvraag worden genoemd: "AB-730", "ab 730" en "ab730" tellen allemaal.
 export function examsIn(query: string, exams: ExamInfo[]): ExamInfo[] {
-  const words = new Set(normalize(query).split(' '));
-  return exams.filter((e) => words.has(normalize(e.code).replace(/ /g, '')));
+  const text = ` ${normalize(query)} `;
+  const words = new Set(text.trim().split(' '));
+  return exams.filter(
+    (e) => words.has(normalize(e.code).replace(/ /g, '')) || (e.aliases ?? []).some((a) => text.includes(` ${normalize(a)} `)),
+  );
 }
 
 export function examCard(e: ExamInfo): string {
   return [
     `### Exam ${e.code}: ${e.name}`,
     `${e.provider} certification: ${e.certification}${e.level ? ` · Level: ${e.level}` : ''}`,
-    `Exam page: ${e.url}`,
+    e.practiceOnly ? '' : `Exam page: ${e.url}`,
     e.practiceUrl ? `Free practice exam: ${e.practiceUrl} (or practice_questions with exam="${e.code}")` : '',
     e.summaryUrl ? `Summary of all exam topics: ${e.summaryUrl} (or get_exam_summary)` : '',
     `For the skills measured, passing score and how to prepare: get_exam with exam="${e.code}".`,

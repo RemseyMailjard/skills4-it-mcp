@@ -118,6 +118,10 @@ export type ExamInfo = {
   voucherUrl?: string;
   // Prijs van de voucher in euro, exclusief btw, uit data/winkel.json.
   voucherPrice?: number;
+  // Een examen zonder eigen examenpagina (ITIL 4 Foundation): url is dan het oefenexamen.
+  practiceOnly?: boolean;
+  // Andere namen waaronder het examen gevonden wordt ("ITIL", "ITIL 4").
+  aliases?: string[];
 };
 
 export type PracticeQuestion = {
@@ -141,6 +145,10 @@ export type PracticeExam = {
   reviewed: string;
   domains: { id: number; label: string; weight: string }[];
   questions: PracticeQuestion[];
+  // Taal van de vragen, alleen als die niet Engels is.
+  questionLang?: 'nl';
+  // De website heeft geen Skills Check-pagina voor dit examen; de tool skills_check werkt wel.
+  noCheckPage?: boolean;
 };
 
 export type ExamSummary = {

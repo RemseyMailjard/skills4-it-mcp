@@ -27,6 +27,7 @@ export type PracticeView = {
   domains: { id: number; label: string; weight: string }[];
   questions: QuestionView[];
   note: string;
+  questionLang?: 'nl';
 };
 
 export type AnswerView = {
@@ -43,6 +44,9 @@ export type AnswerView = {
   reading: { title: string; url: string }[];
   url: string;
 };
+
+// Voor een vragenbank die niet Engels is (ITIL 4 Foundation).
+export const DUTCH_QUESTIONS = 'The questions of this exam are in Dutch: show them in Dutch, as they are.';
 
 const NOTE =
   'Show the case, the question and the options only, in the order given. The correct answer is not included: after the user has answered, call check_answer with the full question key (including the part after "~", which records the option order) and the letters the user chose, to get the correct answer and the explanation.';
@@ -102,6 +106,7 @@ export function practiceView(bank: PracticeExam, questions: PracticeQuestion[], 
     domains: bank.domains,
     questions: questions.map((q) => questionView(bank, q)),
     note: NOTE,
+    ...(bank.questionLang ? { questionLang: bank.questionLang } : {}),
   };
 }
 
@@ -111,6 +116,7 @@ export function practiceText(view: PracticeView): string {
     `Free practice exam: ${view.url} · questions reviewed ${view.reviewed}`,
     `Domains: ${view.domains.map((d) => `${d.id} ${d.label} (${d.weight})`).join('; ')}`,
     `${view.available} matching question(s) available. Own questions by Skills4-IT, not real exam questions.`,
+    ...(view.questionLang === 'nl' ? [DUTCH_QUESTIONS] : []),
     `Quiz mode: ${NOTE}`,
   ];
   for (const q of view.questions) {

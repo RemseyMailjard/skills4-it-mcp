@@ -33,7 +33,7 @@ export const ICON_URL = 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-
 export const SERVER_INFO = {
   name: 'skills4-it',
   title: 'Skills4-IT',
-  version: '1.11.2',
+  version: '1.12.0',
   websiteUrl: 'https://www.skills4-it.nl',
   icons: [
     { src: 'https://www.skills4-it.nl/assets/images/mcp/skills4-it-icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
@@ -41,14 +41,14 @@ export const SERVER_INFO = {
   ],
 };
 
-export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including preparation for Microsoft exams (AZ-900, AB-730, PL-300 and more).
+export const INSTRUCTIONS = `Skills4-IT is a Dutch IT training company (www.skills4-it.nl) for Microsoft 365, Copilot, AI, Azure, Power Platform, data and development, including preparation for Microsoft exams (AZ-900, AB-730, PL-300 and more) and practice for ITIL 4 Foundation.
 Use these tools to find Skills4-IT trainings (content, agenda, learning outcomes, price, upcoming dates) and articles from the Skills4-IT knowledge base (kennisbank).
 For Microsoft 365 Copilot work, search_prompts and get_prompt give ready-to-use Copilot prompts from the Skills4-IT prompt library, filtered by app, role and task, and copilot_license_info explains which Copilot licence a task needs. Keep the fill-in fields in square brackets and tell the user to replace them. Always mention the licence a prompt needs and the date the licence information was checked.
-For Microsoft and GitHub certification exams, get_exam explains what an exam covers and how to prepare, practice_questions gives practice questions to quiz the user without the answers, check_answer checks the user's answer and gives the explanation, skills_check runs a balanced test over all exam domains and skills_check_score turns the answers into a score profile with a level and advice per domain, get_exam_summary gives the Skills4-IT summary of all exam topics where one exists, and study_plan makes a week-by-week plan until the exam date.
+For Microsoft and GitHub certification exams and ITIL 4 Foundation, get_exam explains what an exam covers and how to prepare, practice_questions gives practice questions to quiz the user without the answers, check_answer checks the user's answer and gives the explanation, skills_check runs a balanced test over all exam domains and skills_check_score turns the answers into a score profile with a level and advice per domain, get_exam_summary gives the Skills4-IT summary of all exam topics where one exists, and study_plan makes a week-by-week plan until the exam date.
 Which trainings fit someone and in what order: learning_path (the same advice as the planner on the website).
 For dates, upcoming_trainings lists the start dates in a period ("welke trainingen starten in januari?").
 Pick the one tool that fits the question best; each tool description says when to use it and when not to. Put periods, delivery mode, level and other filters in the parameters, not in the query text.
-All content is in Dutch, except the practice questions, which are in English like the exams. Answer in the user's language and translate when needed.
+All content is in Dutch, except the practice questions, which are in English like the exams (ITIL 4 Foundation: in Dutch). Answer in the user's language and translate when needed.
 Search matches words in the Dutch text, so search with Dutch terms even when the user writes in another language ("vergadering samenvatten", not "summarize meeting"). Keep product names and exam codes as they are. If a search finds little, try again with a Dutch synonym or a broader term.
 When the user gives a link to www.skills4-it.nl, read it with get_page.
 For training advice based on someone's background (a LinkedIn profile, CV or job description), work from the text: get_page cannot read other websites, and LinkedIn profiles sit behind a login. If the user only gives a link to such a page and you cannot read it, ask them to paste the text (on LinkedIn: About and Experience). Then pick their role, experience and goals from it and call learning_path, which gives a route of two to four trainings in order, each with the reason it fits and its URL.
@@ -149,9 +149,10 @@ export function createServerFactory(content: Content, widgets: Widgets = {}) {
 
   // Examens: "AB-730", "ab730", "ab 730" of de slug van de examenpagina vinden hetzelfde examen.
   const examKey = (s: string) => normalize(slugOf(s)).replace(/ /g, '');
+  const hasAlias = (e: ExamInfo, key: string) => (e.aliases ?? []).some((a) => examKey(a) === key);
   const findExam = (input: string): ExamInfo | undefined => {
     const key = examKey(input);
-    return content.exams.find((e) => examKey(e.code) === key || examKey(e.url) === key || key.startsWith(examKey(e.code)));
+    return content.exams.find((e) => examKey(e.code) === key || examKey(e.url) === key || hasAlias(e, key) || key.startsWith(examKey(e.code)));
   };
   const practiceByCode = new Map(content.practiceExams.map((p) => [p.code, p]));
   const questionByKey = new Map(content.practiceExams.flatMap((bank) => bank.questions.map((q) => [q.key.toLowerCase(), { bank, q }] as const)));
@@ -581,7 +582,7 @@ Do not use this for licence prices: they are not in this data, so refer the user
       'get_exam',
       {
         title: 'Get a Microsoft or GitHub certification exam',
-        description: `Use this when the user asks about a Microsoft or GitHub certification exam: what it covers, the domains and their weight, the passing score, who it is for, how to prepare, or which training fits.
+        description: `Use this when the user asks about a Microsoft or GitHub certification exam, or ITIL 4 Foundation: what it covers, the domains and their weight, the passing score, who it is for, how to prepare, or which training fits.
 Examples:
 - "Wat moet ik kennen voor AZ-900?"
 - "Hoe bereid ik me voor op AB-730?"
@@ -604,13 +605,13 @@ Returns the facts, skills measured per domain, preparation steps, the official s
       'practice_questions',
       {
         title: 'Get Skills4-IT practice exam questions',
-        description: `Use this when the user wants to practise for a Microsoft or GitHub exam or be quizzed.
+        description: `Use this when the user wants to practise for a Microsoft or GitHub exam or ITIL 4 Foundation, or be quizzed.
 Examples:
 - "Overhoor me voor AZ-900"
 - "Geef me een oefenvraag voor AB-730 over agents"
 - "Ben ik klaar voor het PL-300-examen?"
 
-Quiz the user: show the case, the question and the options, in the order given (they are shuffled per question). The correct answer is not included. After the user has answered, call check_answer with the full question key and their answer; it returns the correct answer and the explanation. One question at a time works best: count=1, and pass the keys of questions already asked in "exclude". Questions are in English, like the exams; explain in the user's language.
+Quiz the user: show the case, the question and the options, in the order given (they are shuffled per question). The correct answer is not included. After the user has answered, call check_answer with the full question key and their answer; it returns the correct answer and the explanation. One question at a time works best: count=1, and pass the keys of questions already asked in "exclude". Questions are in English, like the exams, and in Dutch for ITIL 4 Foundation: show them as they are and explain in the user's language.
 In apps that show interactive views, the question appears as a card in which the user can answer and continue; then do not repeat the question in your reply.
 These are own questions written by Skills4-IT from the free practice exams, not real exam questions. Do not present them as real exam questions and do not use this for exam dumps.
 Do not use this to explain what an exam covers (get_exam).`,
@@ -688,7 +689,7 @@ Do not use this before the user has answered, and do not guess an answer for the
       'skills_check',
       {
         title: 'Start a Skills4-IT Skills Check',
-        description: `Use this when the user wants to measure how ready they are for a Microsoft or GitHub certification exam: a balanced test over all exam domains that ends with a score profile per domain, a level and advice.
+        description: `Use this when the user wants to measure how ready they are for a Microsoft or GitHub certification exam or ITIL 4 Foundation: a balanced test over all exam domains that ends with a score profile per domain, a level and advice.
 Examples:
 - "Doe een Skills Check AZ-900"
 - "Hoe examenklaar ben ik voor AB-730? Test me"
@@ -739,7 +740,7 @@ Do not use this before the user has answered, do not answer for the user, and no
         if ('error' in read) return notFound(read.error);
         const info = examByCode.get(read.bank.code);
         const training = info?.trainings.map((slug) => trainingBySlug.get(slug)).find(Boolean);
-        const view = profile(read.bank, read.items, { examUrl: info?.url, voucherUrl: info?.voucherUrl, training });
+        const view = profile(read.bank, read.items, { examUrl: info?.practiceOnly ? undefined : info?.url, voucherUrl: info?.voucherUrl, training });
         return { ...text(profileText(view)), structuredContent: tagDeep(view) };
       },
     );
@@ -748,7 +749,7 @@ Do not use this before the user has answered, do not answer for the user, and no
       'study_plan',
       {
         title: 'Make a study plan for a Microsoft or GitHub exam',
-        description: `Use this when the user wants a plan to prepare for a Microsoft or GitHub certification exam: what to study each week until the exam date.
+        description: `Use this when the user wants a plan to prepare for a Microsoft or GitHub certification exam or ITIL 4 Foundation: what to study each week until the exam date.
 Examples:
 - "Maak een studieplan voor AZ-900, mijn examen is op 20 januari"
 - "Ik heb 3 uur per week, hoe bereid ik me in 6 weken voor op AB-730?"
@@ -996,7 +997,7 @@ Do not use this without a link: search with search_trainings or search_knowledge
     if (trainings.length) out.push('', '## Matching Skills4-IT trainings', ...trainings.map((t) => `- ${t.title} (slug: ${t.slug}): ${t.url}`));
     const articles = e.relatedArticles.map((s) => articleBySlug.get(s)).filter((a): a is Article => !!a);
     if (articles.length) out.push('', '## Related knowledge base articles', ...articles.map((a) => `- ${a.title} (slug: ${a.slug}): ${a.url}`));
-    if (e.lastChecked) out.push('', `Exam information last checked by Skills4-IT on ${e.lastChecked}. Microsoft and GitHub update exams regularly: check the official study guide.`);
+    if (e.lastChecked) out.push('', `Exam information last checked by Skills4-IT on ${e.lastChecked}. ${e.practiceOnly ? e.provider : 'Microsoft and GitHub'} can update exams: check the official study guide.`);
     if (hasCheck) {
       out.push('', `Next step: after answering, offer the user a short Skills Check (skills_check) to see how ready they are, or a study plan (study_plan) if they know their exam date.`);
     }

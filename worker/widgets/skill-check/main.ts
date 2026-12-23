@@ -326,7 +326,7 @@ function renderProfile(p: ProfileView) {
       <button class="btn" id="discuss">Bespreek mijn profiel</button>
       <button class="btn" id="again" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Laden…' : 'Nieuwe Skills Check'}</button>
     </div>
-    <p class="small muted">${esc(p.disclaimer)} ${linkBtn(p.fullCheckUrl, 'Volledige Skills Check op de website')}</p>`;
+    <p class="small muted">${esc(p.disclaimer)} ${linkBtn(p.fullCheckUrl, p.fullCheckUrl === p.practiceUrl ? 'Oefenexamen op de website' : 'Volledige Skills Check op de website')}</p>`;
 }
 
 function render() {

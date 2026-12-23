@@ -4,7 +4,7 @@
 // De server houdt niets bij: de set gaat als sleutels mee naar de widget of het model, en skills_check_score
 // krijgt de sleutels en antwoorden terug. Het juiste antwoord zit nooit in de set.
 
-import { displayOrder, parseAnswer, questionView, splitKey, type QuestionView } from './practice.ts';
+import { DUTCH_QUESTIONS, displayOrder, parseAnswer, questionView, splitKey, type QuestionView } from './practice.ts';
 import type { ExamInfo, PracticeExam, PracticeQuestion, Training } from './types.ts';
 
 export const SKILL_CHECK_WIDGET_URI = 'ui://skills4-it/skill-check-v1.html';
@@ -94,7 +94,8 @@ export function pickCheck(bank: PracticeExam, length: Length, random: () => numb
 }
 
 // De Skills Check op de website staat naast het oefenexamen: /oefenexamens/az-900/ → /skills-check/az-900/.
-export const fullCheckUrl = (bank: PracticeExam) => bank.url.replace('/oefenexamens/', '/skills-check/');
+// Zonder eigen pagina (ITIL 4 Foundation) is het oefenexamen de plek om verder te oefenen.
+export const fullCheckUrl = (bank: PracticeExam) => (bank.noCheckPage ? bank.url : bank.url.replace('/oefenexamens/', '/skills-check/'));
 
 // ---------- de set ----------
 
@@ -109,6 +110,7 @@ export type SkillCheckView = {
   practiceUrl: string;
   fullCheckUrl: string;
   note: string;
+  questionLang?: 'nl';
 };
 
 const NOTE =
@@ -128,12 +130,14 @@ export function skillCheckView(bank: PracticeExam, questions: PracticeQuestion[]
     practiceUrl: bank.url,
     fullCheckUrl: fullCheckUrl(bank),
     note: NOTE,
+    ...(bank.questionLang ? { questionLang: bank.questionLang } : {}),
   };
 }
 
 export function skillCheckText(view: SkillCheckView): string {
   const out = [
     `# Skills Check ${view.exam}: ${view.questions.length} questions (${view.length === 'short' ? 'short check' : 'full check'}, about ${view.minutes} minutes)`,
+    ...(view.questionLang === 'nl' ? [DUTCH_QUESTIONS] : []),
     `Questions per domain: ${view.domains.map((d) => `${d.id} ${d.label} (${d.weight}): ${d.count}`).join('; ')}`,
     'Own questions by Skills4-IT, not real exam questions. The result is an indication, not a prediction of the official exam score.',
     `Instructions: ${view.note}`,
@@ -214,7 +218,7 @@ export function isRight(q: PracticeQuestion, chosen: string[], order: string[]):
 const ADVICE: Record<Level['id'], string> = {
   examenklaar: 'Sterk domein. Houd het bij met een paar oefenvragen vlak voor je examen.',
   'op-weg': 'Je kent de basis. Bestudeer de onderwerpen van je fouten en oefen dit domein opnieuw.',
-  starter: 'Hier zit je grootste winst. Begin met de leesbronnen en de studiegids van Microsoft.',
+  starter: 'Hier zit je grootste winst. Begin met de leesbronnen en de officiële studiegids.',
 };
 
 /**
@@ -322,7 +326,7 @@ export function profileText(p: ProfileView): string {
   const out = [
     `# Skills Check ${p.exam}: ${p.pct}% (${p.correct} of ${p.total} correct) · level: ${p.level.label}`,
     p.answered < p.total ? `${p.total - p.answered} question(s) not answered, counted as wrong.` : '',
-    `Levels (Skills4-IT, not the Microsoft passing score): Starter below 50%, Op weg 50-74%, Examenklaar 75% or more.`,
+    `Levels (Skills4-IT, not the official passing score): Starter below 50%, Op weg 50-74%, Examenklaar 75% or more.`,
     '',
     'Per domain:',
     ...p.domains.flatMap((d) => [
